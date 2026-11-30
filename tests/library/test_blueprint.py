@@ -207,3 +207,73 @@ class ThirtyDayPath(BrowserCase):
             expect(page.get_by_text("opens tomorrow morning")).to_be_hidden()
             expect(page.get_by_text("Already further along?")).to_be_hidden()
             expect(page.get_by_role("button")).to_have_count(0)
+
+    def test_further_along_offers_only_the_days_ahead_and_opens_the_chosen_one_today(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        today = self.today(page)
+        choice = page.get_by_label("Already further along?")
+        page.get_by_text("Already further along?").click()
+        expect(choice.locator("option")).to_have_text([f"Day {n}" for n in range(2, 31)])
+
+        today.get_by_role("button", name="I completed Day 1").click()
+        expect(today.get_by_text("Day 2 opens tomorrow morning.")).to_be_visible()
+        expect(choice.locator("option")).to_have_text([f"Day {n}" for n in range(2, 31)])
+        choice.select_option("Day 2")
+        page.get_by_role("button", name="Start here").click()
+        expect(today.get_by_role("button", name="I completed Day 2")).to_be_visible()
+        expect(today.get_by_text("opens tomorrow morning")).to_be_hidden()
+        expect(page.get_by_text("1 of 30 days")).to_be_visible()
+
+        page.get_by_text("Already further along?").click()
+        expect(choice.locator("option")).to_have_text([f"Day {n}" for n in range(3, 31)])
+
+    def test_days_done_are_counted_for_the_journey(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        counted = "() => [Library.blueprint.done(), Library.blueprint.total]"
+        self.assertEqual(page.evaluate(counted), [0, 30])
+
+        self.today(page).get_by_role("button", name="I completed Day 1").click()
+        self.assertEqual(page.evaluate(counted), [1, 30])
+        page.get_by_text("Already further along?").click()
+        page.get_by_label("Already further along?").select_option("Day 12")
+        page.get_by_role("button", name="Start here").click()
+        self.assertEqual(page.evaluate(counted), [11, 30])
+        page.close()
+
+        page = self.new_page(now="2026-12-10 08:00")
+        page.goto(PATH)
+        self.assertEqual(page.evaluate(counted), [11, 30])
+
+    def test_a_chime_plays_when_a_day_is_completed(self):
+        self.context.add_init_script(
+            "window.notes = 0;"
+            "const start = OscillatorNode.prototype.start;"
+            "OscillatorNode.prototype.start = function (...when) { window.notes += 1; return start.apply(this, when); };"
+        )
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        page.get_by_text("Already further along?").click()
+        page.get_by_label("Already further along?").select_option("Day 4")
+        page.get_by_role("button", name="Start here").click()
+        expect(page.get_by_text("3 of 30 days")).to_be_visible()
+        self.assertEqual(page.evaluate("() => window.notes"), 0)
+
+        self.today(page).get_by_role("button", name="I completed Day 4").click()
+        expect(page.get_by_text("Day 4 is done.")).to_be_visible()
+        self.assertGreater(page.evaluate("() => window.notes"), 0)
+
+    def test_path_left_open_overnight_opens_the_next_day_in_the_morning(self):
+        page = self.named_page("Maria", now="2026-11-29 21:00")
+        page.goto(PATH)
+        today = self.today(page)
+        today.get_by_role("button", name="I completed Day 1").click()
+        expect(today.get_by_text("Day 2 opens tomorrow morning.")).to_be_visible()
+
+        self.set_clock("2026-11-30 07:00")
+        # o comprador volta ao celular com a página ainda aberta
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(today.get_by_role("button", name="I completed Day 2")).to_be_visible()
+        expect(today.get_by_text("“I entrust my decisions to the Lord”")).to_be_visible()
+        expect(today.get_by_text("opens tomorrow morning")).to_be_hidden()

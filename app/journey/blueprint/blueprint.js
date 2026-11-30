@@ -77,6 +77,7 @@
   }
 
   complete.addEventListener('click', function () {
+    Library.chime('amen');
     blueprint.complete();
     render();
   });
@@ -88,4 +89,7 @@
   });
 
   render();
+  // A página pode ficar aberta de um dia para o outro, ou voltar pelo botão de voltar.
+  document.addEventListener('visibilitychange', render);
+  window.addEventListener('pageshow', render);
 })();
