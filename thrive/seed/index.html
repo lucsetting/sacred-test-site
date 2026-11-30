@@ -37,9 +37,11 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
   html, body { min-height:100%; }
   html { background:#0a0805; }   /* no iPhone o fundo fixo não cobre a barra de status nem a área da barra do Safari: sem isto aparece branco */
   body { font-family: Georgia, 'Times New Roman', serif; color:#fff7e6; min-height:100vh; padding-bottom:20px; }
-  body::before { content:""; position:fixed; inset:0; z-index:-2;
+  /* a camada da imagem passa 20vh das bordas: no iPhone a área atrás da barra de status e da barra flutuante do Safari
+     fica fora do 'inset:0' e mostrava o fundo liso (branco, depois preto) com a VSL passando por cima */
+  body::before { content:""; position:fixed; inset:-20vh 0; z-index:-2;
     background:url('/thrive/media/thrive/background.jpg') center center / cover no-repeat; }
-  body::after { content:""; position:fixed; inset:0; z-index:-1; background:rgba(0,0,0,0.80); }
+  body::after { content:""; position:fixed; inset:-20vh 0; z-index:-1; background:rgba(0,0,0,0.80); }
 
   .wrap { max-width:760px; margin:0 auto; padding:26px 18px; text-align:center; }
   .logo { width:150px; max-width:52%; height:auto; margin:4px auto 18px; display:block;

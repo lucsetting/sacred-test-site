@@ -19,7 +19,7 @@
   html { -webkit-text-size-adjust:100%; }
   body { margin:0; color:var(--cream); background:#0b0805; font:18px/1.55 Georgia, 'Times New Roman', serif; }
   /* fundo fixo por pseudo-elemento (background-attachment:fixed falha no iPhone) */
-  body::before { content:""; position:fixed; inset:0; z-index:-1;
+  body::before { content:""; position:fixed; inset:-20vh 0; z-index:-1;   /* passa das bordas: cobre a área atrás das barras do iPhone */
     background:linear-gradient(rgba(6,4,2,.80), rgba(6,4,2,.90)), url(/thrive/media/thrive/background.jpg) center top / cover no-repeat #0b0805; }
   main { max-width:560px; margin:0 auto; padding:0 18px; }
   section { padding:30px 0; }
