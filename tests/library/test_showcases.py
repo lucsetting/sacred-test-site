@@ -111,6 +111,9 @@ LOCKED = {
     ),
 }
 
+# A lista de links de checkout (app/assets/checkout.js): um nome por botão de compra.
+LIST_NAMES = [name for name, _, _ in LOCKED.values()] + ["family-27", "family-47", "family-77", "family-100"]
+
 # O que só o bloco de compra diz: preço, botão, pagamento, garantia e o atalho até ele.
 SELLING = re.compile(
     r"\$\s?\d|payment|guarantee|checkout|how to get it|choose your seed|plant a|join the circle"
@@ -170,6 +173,7 @@ class Showcases(BrowserCase):
                 expect(page).to_have_url(re.compile(r"/app/$"))
 
     def test_no_showcase_sells_while_the_owner_has_given_no_checkout_link(self):
+        """Com a lista que está no repositório, vazia. Muda no dia em que o dono informar um link."""
         page = self.named_page("Maria")
         for address in SHOWCASES:
             with self.subTest(address):
@@ -233,3 +237,84 @@ class Showcases(BrowserCase):
                     self.assertIn(kept, text)
                 promised = re.search(r"\b(room|wall|question|moderated|private messages)\b", page.content(), re.I)
                 self.assertIsNone(promised)
+
+    def test_family_blessing_shows_only_the_seeds_that_have_a_link(self):
+        page = self.named_page("Maria")
+        self.give_links(
+            page,
+            {
+                "family-27": "https://example.com/seed/27",
+                "family-47": "",
+                "family-77": "https://example.com/seed/77?again=1",
+            },
+        )
+        page.goto("/app/family/")
+
+        seeds = page.locator("a:visible").filter(has_text="seed")  # à vista, com ou sem endereço
+        expect(seeds).to_have_text(["Plant a $27 seed", "Plant a $77 seed"])
+        expect(seeds.nth(0)).to_have_attribute("href", "https://example.com/seed/27")
+        expect(seeds.nth(1)).to_have_attribute("href", "https://example.com/seed/77?again=1")
+        for sentence in (
+            "Choose your seed below. They are the same seeds you saw the first time, and you choose the amount.",
+            "As soon as the payment is approved, The Family Blessing opens here in your library.",
+            "Type the names, open each prayer, and print it if you like.",
+            "One single payment. You choose the seed.",
+            "This is a separate seed, and it is completely optional.",
+            "Your purchase is protected by a money-back guarantee; the guarantee period is shown at checkout.",
+        ):
+            expect(page.get_by_text(sentence)).to_be_visible()
+
+        self.give_links(page, {f"family-{seed}": f"https://example.com/seed/{seed}" for seed in (27, 47, 77, 100)})
+        page.goto("/app/family/")
+        expect(seeds).to_have_text(["Plant a $27 seed", "Plant a $47 seed", "Plant a $77 seed", "Plant a $100 seed"])
+
+    def test_only_a_whole_https_link_opens_the_purchase_block(self):
+        page = self.named_page("Maria")
+        refused = (
+            "http://example.com/pay",
+            "//example.com/pay",
+            "example.com/pay",
+            "/app/",
+            "javascript:alert(1)",
+            "data:text/html,pay",
+            "https://",
+            "   ",
+            None,
+            7,
+        )
+        for link in refused:
+            with self.subTest(link=link):
+                self.give_links(page, {"abundance-rituals": link, "family-47": link})
+                for address in ("/app/unlock/abundance-rituals/", "/app/family/"):
+                    page.goto(address)
+                    expect(page.get_by_role("heading", level=1)).to_be_visible()
+                    self.assert_nothing_sells(page)
+
+    def test_purchase_block_is_hidden_before_any_script_of_the_page_runs(self):
+        page = self.named_page("Maria")
+        page.route(
+            re.compile(r"\.js(\?.*)?$"),
+            lambda route: route.continue_() if "/app/assets/library.js" in route.request.url else route.abort(),
+        )
+        for address in SHOWCASES:
+            with self.subTest(address):
+                page.goto(address)
+                expect(page.get_by_role("heading", level=1)).to_be_visible()
+                self.assert_nothing_sells(page)
+
+    def test_list_of_checkout_links_starts_with_one_empty_entry_per_buy_button(self):
+        """A lista que o dono edita. Muda no dia em que ele informar um link."""
+        page = self.named_page("Maria")
+        page.goto("/app/family/")
+        self.assertEqual(page.evaluate("() => Library.checkout"), dict.fromkeys(LIST_NAMES, ""))
+
+    def test_no_showcase_mentions_the_old_checkout_even_with_every_link_given(self):
+        page = self.named_page("Maria")
+        self.give_links(page, {name: f"https://example.com/pay/{name}" for name in LIST_NAMES})
+        for address in SHOWCASES:
+            with self.subTest(address):
+                page.goto(address)
+                expect(page.get_by_text("You will finish on our secure payment page")).to_be_visible()
+                source = page.content().lower()
+                for gone in ("hotmart", "your email", "already filled in"):
+                    self.assertNotIn(gone, source)
