@@ -50,4 +50,7 @@
   }
 
   render();
+  // O álbum pode ficar aberto enquanto o comprador reza em outra aba, ou de um dia para o outro.
+  document.addEventListener('visibilitychange', render);
+  window.addEventListener('pageshow', render);
 })();
