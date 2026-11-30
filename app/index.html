@@ -26,8 +26,12 @@
       </div>
     </header>
     <section class="overflow-hidden rounded-[1.5rem] border border-gold/40 bg-[#0e1430]">
-      <!-- LIBRARY:banner (sem ticket): as imagens do topo (jesus-*.webp) e o vídeo não vieram na captura -->
-      <div class="px-5 pb-5 pt-4">
+      <div class="relative aspect-[768/480] w-full bg-[#141a3a]">
+        <img alt="" width="768" height="480" class="banner-in h-full w-full object-cover" data-banner/>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0e1430] to-transparent"></div>
+        <button type="button" class="absolute bottom-3 right-3 inline-flex min-h-[2.75rem] items-center gap-2 rounded-full border border-gold/70 bg-[#070a1a]/80 px-4 text-base font-semibold text-gold-strong" data-banner-hear><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-2 h-5 w-5" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.364 18.364a9 9 0 0 0 0-12.728"></path></svg> Tap to hear</button>
+      </div>
+      <div class="px-5 pb-5 pt-1">
         <h1 class="font-serif text-[1.8rem] leading-tight text-white"><span data-greeting>Welcome</span>, <span data-name></span>.</h1>
         <p class="mt-1 text-lg text-gold-strong" data-greeting-line>Everything you received is here, in one place.</p>
       </div>
@@ -44,12 +48,14 @@
         <li data-today-step-script="done" hidden><a class="flex min-h-[3.25rem] items-center gap-3 px-5 py-2.5" href="/app/p/time-to-flourish/script/"><span class="step-dot done"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check h-5 w-5" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="flex-1 text-lg leading-tight text-ink">You prayed your Script</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right h-5 w-5 shrink-0 text-gold" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></li>
         <script src="/app/home-mornings.js"></script>
         <!-- (linha fixa entre os passos 1 e 2: não mexa, ela evita conflito na junção) -->
-        <!-- LIBRARY:today-step-journal (ticket 6): passo 2, "Write my three lines" -->
+        <li class="border-t border-white/5 first:border-t-0"><a class="flex min-h-[3.25rem] items-center gap-3 px-5 py-2.5" href="/app/journal/" data-journal-step><span class="step-dot">2</span><span class="flex-1 text-lg leading-tight text-ink">Write my three lines</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right h-5 w-5 shrink-0 text-gold" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></li>
+        <script src="/app/assets/journal.js"></script>
+        <script src="/app/journal/today-step.js"></script>
       </ol>
       <!-- LIBRARY:journey-link (ticket 4): link "My journey" -->
     </section>
     <script src="/app/home.js"></script>
-    <!-- LIBRARY:install-button (ticket 9): botão "Install the app on your phone" -->
+    <a class="btn-gold hide-installed mt-5 w-full !justify-start !gap-3 !rounded-[1.25rem] !px-4 !py-4 shadow-[0_10px_30px_rgba(232,200,120,0.28)]" href="/app/welcome/install/"><span class="flex shrink-0 items-center gap-1.5"><span class="flex h-11 w-11 items-center justify-center rounded-full bg-[#1b1403] text-gold-strong"><svg viewBox="0 0 24 24" fill="currentColor" class="h-6 w-6 -translate-y-px" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"></path></svg></span><span class="flex h-11 w-11 items-center justify-center rounded-full bg-[#1b1403] text-gold-strong"><svg viewBox="0 0 24 24" fill="currentColor" class="h-6 w-6" aria-hidden="true"><path fill-rule="evenodd" d="M2 18.5a10 10 0 0 1 20 0zM7.6 12.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.8 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"></path><path d="M6.9 10.4 4.9 6.9M17.1 10.4l2-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span></span><span class="flex-1 leading-tight"><span class="block text-lg leading-snug font-bold">Install the app on your phone</span><span class="mt-0.5 block whitespace-nowrap text-base leading-snug font-medium">Takes 1 minute</span></span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right h-7 w-7 shrink-0" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
     <section class="mt-8">
       <h2 class="mb-1 text-base font-semibold uppercase tracking-[0.14em] text-gold">Your library</h2>
       <p class="mb-3 text-base text-muted">Tap a cover to open it.</p>
@@ -66,7 +72,7 @@
       <div class="flex flex-wrap gap-x-6 gap-y-2">
         <!-- LIBRARY:help-link (ticket 11): link "Help and requests" -->
         <!-- (linha fixa entre os links do rodapé: não mexa, ela evita conflito na junção) -->
-        <!-- LIBRARY:install-link (ticket 9): link "Install the app on my phone" -->
+        <a class="hide-installed underline" href="/app/welcome/install/">Install the app on my phone</a>
       </div>
       <p>Need help? Write to <a class="underline" data-support></a></p>
     </footer>

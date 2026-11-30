@@ -7,6 +7,11 @@ from playwright.sync_api import expect
 from support import SUPPORT_EMAIL, BrowserCase, base_url, library_pages
 
 
+def skip_install(page):
+    """Na primeira vez, depois do nome, o caminho passa uma vez pelo passo a passo de instalar (ticket 9)."""
+    page.get_by_role("link", name="Skip for now").click()
+
+
 class Entrada(BrowserCase):
     def test_first_visit_asks_the_first_name_then_greets_by_it(self):
         page = self.new_page(now="2026-11-29 09:00")
@@ -14,6 +19,7 @@ class Entrada(BrowserCase):
 
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
+        skip_install(page)
 
         expect(page).to_have_url(re.compile(r"/app/$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
@@ -53,6 +59,8 @@ class Entrada(BrowserCase):
 
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
+                if address != "/app/welcome/install/":  # quem abriu o próprio passo a passo já está nele
+                    skip_install(page)
 
                 expect(page).to_have_url(re.compile(re.escape(address + "?from=link") + "$"))
                 expect(page.get_by_label("What is your first name?")).to_have_count(0)
@@ -100,6 +108,7 @@ class Entrada(BrowserCase):
 
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
+                skip_install(page)
 
                 expect(page).to_have_url(base_url() + "/app/")
 
@@ -110,6 +119,7 @@ class Entrada(BrowserCase):
 
         page.get_by_label("What is your first name?").fill(typed)
         page.get_by_role("button", name="Open my library").click()
+        skip_install(page)
 
         heading = page.get_by_role("heading", level=1)
         expect(heading).to_contain_text(typed[:40])
@@ -125,10 +135,11 @@ class Entrada(BrowserCase):
         for blank in ("", "   "):
             field.fill(blank)
             enter.click()
-            expect(page).to_have_url(re.compile(r"/app/welcome/"))
+            expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
 
         field.fill("  Mary   Ann  ")
         enter.click()
+        skip_install(page)
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary Ann.")
 
     def test_copied_fonts_really_load(self):
@@ -154,6 +165,7 @@ class Entrada(BrowserCase):
 
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
+        skip_install(page)
 
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         page.goto("/app/")
