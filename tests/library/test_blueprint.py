@@ -145,3 +145,65 @@ class ThirtyDayPath(BrowserCase):
         completed = page.get_by_role("img", name=re.compile(r"^Day \d+ done$"))
         expect(completed).to_have_count(4)
         expect(page.get_by_role("img", name="Day 4 done")).to_be_visible()
+
+    def test_closing_and_reopening_keeps_the_completed_days(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        page.get_by_text("Already further along?").click()
+        page.get_by_label("Already further along?").select_option("Day 3")
+        page.get_by_role("button", name="Start here").click()
+        self.today(page).get_by_role("button", name="I completed Day 3").click()
+        expect(page.get_by_text("3 of 30 days")).to_be_visible()
+        page.close()
+
+        page = self.new_page()
+        page.goto(PATH)
+        today = self.today(page)
+        expect(page.get_by_text("3 of 30 days")).to_be_visible()
+        expect(today.get_by_text("Day 3 is done.")).to_be_visible()
+        expect(today.get_by_text("Day 4 opens tomorrow morning.")).to_be_visible()
+        expect(page.get_by_role("img", name=re.compile(r"^Day \d+ done$"))).to_have_count(3)
+        page.close()
+
+        page = self.new_page(now="2026-12-03 09:00")
+        page.goto(PATH)
+        today = self.today(page)
+        expect(page.get_by_text("3 of 30 days")).to_be_visible()
+        expect(today.get_by_text("Day 4", exact=True)).to_be_visible()
+        expect(today.get_by_text("“I recognize what God has already given me”")).to_be_visible()
+        expect(today.get_by_text("Opening + #1")).to_be_visible()
+        expect(today.get_by_role("button", name="I completed Day 4")).to_be_visible()
+
+    def test_after_day_30_the_whole_path_is_shown_as_completed(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        page.get_by_text("Already further along?").click()
+        page.get_by_label("Already further along?").select_option("Day 30")
+        page.get_by_role("button", name="Start here").click()
+
+        today = self.today(page)
+        expect(page.get_by_text("29 of 30 days")).to_be_visible()
+        expect(today.get_by_text("Day 30", exact=True)).to_be_visible()
+        expect(today.get_by_text("“I enter the new season with gratitude”")).to_be_visible()
+        expect(today.get_by_text("#3 + Chapter Seal + your 30-day review")).to_be_visible()
+        # não há dia à frente do 30 para escolher
+        expect(page.get_by_text("Already further along?")).to_be_hidden()
+
+        today.get_by_role("button", name="I completed Day 30").click()
+        finished = page.locator("section", has=page.get_by_text("You completed the whole journey. Well done."))
+        completed = page.get_by_role("img", name=re.compile(r"^Day \d+ done$"))
+        for moment in ("no mesmo dia", "2026-11-30 07:00", "2027-03-01 07:00"):
+            if moment != "no mesmo dia":
+                self.set_clock(moment)
+                page.goto(PATH)
+            expect(finished).to_be_visible()
+            expect(finished).to_contain_text("four more passages are waiting for you")
+            expect(finished.get_by_role("link", name="Open the Blueprint")).to_have_attribute(
+                "href", "/app/assets/faith-abundance-blueprint.pdf"
+            )
+            expect(page.get_by_text("30 of 30 days")).to_be_visible()
+            expect(completed).to_have_count(30)
+            expect(page.get_by_text("Your day today")).to_be_hidden()
+            expect(page.get_by_text("opens tomorrow morning")).to_be_hidden()
+            expect(page.get_by_text("Already further along?")).to_be_hidden()
+            expect(page.get_by_role("button")).to_have_count(0)

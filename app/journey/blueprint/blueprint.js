@@ -50,13 +50,17 @@
       dot.nextElementSibling.firstElementChild.className = 'block text-lg ' + (number === day ? 'text-white' : isDone ? 'text-ink' : 'text-ink/70');
     });
 
-    // "Already further along?" oferece só os dias à frente do dia de hoje.
+    // "Already further along?" oferece só os dias à frente do dia de hoje; o dia
+    // já escolhido no seletor continua escolhido quando a página se redesenha.
+    var chosen = Number(aheadDay.value);
     aheadDay.textContent = '';
     for (var later = (day || blueprint.total) + 1; later <= blueprint.total; later++) {
-      aheadDay.appendChild(new Option('Day ' + later, later));
+      aheadDay.appendChild(new Option('Day ' + later, later, false, later === chosen));
     }
     ahead.hidden = !aheadDay.options.length;
 
+    // Depois do dia 30 fica só o caminho completo.
+    one('[data-finished]').hidden = !!day;
     today.hidden = !day;
     if (!day) return;
     var lines = items[day - 1].lastElementChild.children;
