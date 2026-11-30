@@ -24,7 +24,11 @@
       <h1 class="mt-2 font-serif text-[2.1rem] leading-tight">written for <span class="text-gold-strong"><span data-name></span></span></h1>
     </header>
     <div class="no-print card mt-6 space-y-4 px-5 py-4">
-      <p class="text-base text-muted">Is your name written the way you like? <button type="button" class="text-gold underline">Change it</button></p>
+      <form class="space-y-3" data-name-form hidden>
+        <label class="block"><span class="mb-2 block text-base text-ink">Write your first name the way you like it</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-xl text-ink focus:border-gold focus:outline-none" name="first-name" autocomplete="given-name" autocapitalize="words" maxlength="40"/></label>
+        <div class="flex gap-3"><button class="btn-gold flex-1 text-lg">Put my name on it</button><button type="button" class="px-3 text-base text-faint underline" data-name-cancel>Cancel</button></div>
+      </form>
+      <p class="text-base text-muted" data-name-ask>Is your name written the way you like? <button type="button" class="text-gold underline">Change it</button></p>
       <button type="button" class="flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-full border border-line px-5 text-lg font-semibold text-gold-strong"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer h-5 w-5" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg> Print or save as PDF</button></div>
     <article class="script-doc mt-8">
       <p><em><span class="nm"><span data-name></span></span>, these words were written for you. They are not a formula: they are a prayer of faith, to be spoken with your own voice and with all your heart. Before you begin, read "Your 7-Minute Ritual" at the end of this page.</em></p>
@@ -150,5 +154,6 @@
     </article>
     <div class="no-print mt-10"><a class="btn-gold w-full text-lg" href="/app/p/time-to-flourish/">Back to Time To Flourish</a></div>
   </main>
+  <script src="/app/p/time-to-flourish/script/script.js"></script>
 </body>
 </html>

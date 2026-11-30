@@ -21,3 +21,73 @@ class Script(BrowserCase):
         page.get_by_role("link", name="Open my Script").click()
         expect(page).to_have_url(re.compile(re.escape(SCRIPT) + "$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("written for Maria")
+
+    def test_script_has_every_part_with_the_buyers_name(self):
+        page = self.named_page("Zuleide")
+        page.goto(SCRIPT)
+
+        expect(page.get_by_role("heading", level=2)).to_have_text(
+            [
+                "Opening Invocation",
+                "Who I Am in God",
+                "Breaking the Blocks",
+                "Opening the Doors — Abundance",
+                "Blessing of the Home and Family",
+                "The Seed and the Harvest",
+                "Final Seal",
+                "Your 7-Minute Ritual",
+            ]
+        )
+        expect(page.get_by_role("heading", level=3)).to_have_text(
+            ["When", "How", "For 7 Days in a Row", "Your Journal"]
+        )
+        for line in (
+            "Zuleide, these words were written for you.",
+            "I, Zuleide, thank You for the breath of this morning",
+            "Here I am, Lord. I am Zuleide, and today I choose to listen to You",
+            "I, Zuleide, entrust myself to You",
+            "Amen. Amen. Amen.",
+            "Zuleide, this Script is meant to be lived, not read just once.",
+            "Zuleide, if you miss a day, don't be discouraged",
+            "Zuleide, may the Lord walk with you, today and every day.",
+        ):
+            expect(page.get_by_text(line)).to_be_visible()
+        # a Library antiga imprimia o nome em 16 pontos desta página
+        self.assertEqual(page.locator("main").inner_text().count("Zuleide"), 16)
+
+    def test_changing_the_name_changes_the_script_and_the_library_greeting(self):
+        page = self.named_page("Maira")
+        page.goto(SCRIPT)
+        field = page.get_by_label("Write your first name the way you like it")
+        expect(field).to_be_hidden()
+
+        page.get_by_role("button", name="Change it").click()
+        expect(field).to_have_value("Maira")
+        field.fill("  Mayra ")
+        page.get_by_role("button", name="Put my name on it").click()
+
+        expect(field).to_be_hidden()
+        expect(page.get_by_role("heading", level=1)).to_have_text("written for Mayra")
+        expect(page.get_by_text("I, Mayra, thank You for the breath of this morning")).to_be_visible()
+        self.assertEqual(page.locator("main").inner_text().count("Maira"), 0)
+
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_contain_text(", Mayra.")
+
+    def test_cancel_or_an_empty_name_keeps_the_name_as_it_was(self):
+        page = self.named_page("Maria")
+        page.goto(SCRIPT)
+        field = page.get_by_label("Write your first name the way you like it")
+
+        page.get_by_role("button", name="Change it").click()
+        field.fill("   ")
+        expect(page.get_by_role("button", name="Put my name on it")).to_be_disabled()
+        field.press("Enter")
+        expect(page.get_by_role("heading", level=1)).to_have_text("written for Maria")
+
+        field.fill("Someone else")
+        page.get_by_role("button", name="Cancel").click()
+        expect(field).to_be_hidden()
+        expect(page.get_by_role("heading", level=1)).to_have_text("written for Maria")
+        page.get_by_role("button", name="Change it").click()
+        expect(field).to_have_value("Maria")
