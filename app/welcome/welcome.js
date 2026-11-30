@@ -1,20 +1,12 @@
-/* Boas-vindas: pede o primeiro nome e volta para a página que foi aberta. */
+/* Boas-vindas: pede o primeiro nome e volta para a página que foi aberta.
+   Na primeira vez no aparelho, o caminho passa uma vez pelo passo a passo de instalar. */
 (function () {
   'use strict';
 
+  var INSTALL = '/app/welcome/install/';
   var form = document.querySelector('form');
   var input = form.elements['first-name'];
   input.value = Library.name();
-
-  // Só volta para dentro da Library; qualquer outro destino vira /app/.
-  function destination() {
-    var next = new URLSearchParams(location.search).get('next') || '';
-    if (next.indexOf('/app/') !== 0 || /\/\/|\\/.test(next)) return '/app/';
-    var url = new URL(next, location.origin);
-    if (url.origin !== location.origin || url.pathname.indexOf('/app/') !== 0) return '/app/';
-    if (url.pathname.replace(/index\.html$/, '') === '/app/welcome/') return '/app/';
-    return url.pathname + url.search + url.hash;
-  }
 
   form.addEventListener('submit', function (event) {
     event.preventDefault();
@@ -23,6 +15,14 @@
       input.focus();
       return;
     }
-    location.replace(destination());
+    var next = Library.install.next();
+    // No iPhone, o ícone da tela inicial costuma guardar tudo separado do Safari: quem usa
+    // no Safari e instala depois recomeça do zero. Por isso instalar vem logo depois do nome.
+    var first = !Library.get('install');
+    Library.set('install', true);
+    if (first && !Library.install.installed() && next.indexOf(INSTALL) !== 0) {
+      next = INSTALL + '?next=' + encodeURIComponent(next);
+    }
+    location.replace(next);
   });
 })();
