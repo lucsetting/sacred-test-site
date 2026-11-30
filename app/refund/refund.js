@@ -19,7 +19,7 @@
   var FIELD = 'w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-ink focus:border-gold focus:outline-none ';
   var QUIET = 'flex min-h-[3.25rem] w-full items-center justify-center rounded-full border border-gold/60 text-lg font-semibold text-gold-strong';
 
-  var saved = Library.get('refund', {});
+  var saved = Library.get('refund', {}) || {};
   var answers = saved.answers && typeof saved.answers === 'object' ? saved.answers : {};
   var index = typeof saved.index === 'number' ? saved.index : 0;
   var phase = saved.phase === 'steps' || saved.phase === 'decision' ? saved.phase : 'intro';
@@ -92,7 +92,8 @@
     error = '';
     if (phase !== 'done') save();
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
     var title = root.querySelector('h1');
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
@@ -165,7 +166,7 @@
 
   function question() {
     var list = steps();
-    index = Math.min(index, list.length - 1);
+    index = Math.max(0, Math.min(index | 0, list.length - 1));
     var step = list[index].step;
     var picked = chosen(step.id);
 
@@ -192,7 +193,9 @@
         var on = picked.indexOf(option.value) >= 0;
         var el = button(options, OPTION + (on ? 'border-gold bg-gold/15 text-white' : 'border-line text-ink'), '', function () {
           if (step.type !== 'multi') answer(step.id, option.value);
-          else answer(step.id, on ? picked.filter(function (value) { return value !== option.value; }) : picked.concat(option.value));
+          else answer(step.id, step.options.map(function (other) { return other.value; }).filter(function (value) {
+            return value === option.value ? !on : picked.indexOf(value) >= 0;
+          }));
           redraw(option.value);
         });
         el.setAttribute('aria-pressed', String(on));
@@ -300,7 +303,6 @@
     add(where, 'a', 'break-all text-gold underline').setAttribute('data-support', '');
     where.appendChild(document.createTextNode(' from any email you use, and paste this text:'));
     var text = add(card, 'p', 'mt-4 whitespace-pre-wrap break-words rounded-2xl border border-line bg-surface-strong px-4 py-3 text-base text-ink', request.text);
-    text.setAttribute('data-request-text', '');
     var status = document.createElement('p');
     button(card, QUIET + ' mt-4', 'Copy the text', function () { copy(request.text, text, status); });
     card.appendChild(status).className = 'mt-3 text-center text-base text-muted';
@@ -344,7 +346,7 @@
   function compose() {
     var list = steps();
     var answered = list.filter(function (item) { return chosen(item.step.id).length; });
-    var own = [chosen('own_words')[0], words.trim()].filter(Boolean).join('\n');
+    var own = [(chosen('own_words')[0] || '').trim(), words.trim()].filter(Boolean).join('\n');
     var head = [
       SENDS[decision] + ' - Time To Flourish',
       'Decision: ' + find(flow.decision.options, decision).label,
