@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" class="inter_3856e6d4-module__cDQ_IW__variable playfair_display_2ddb84bf-module__41xC1G__variable antialiased">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1026">
+<title>My Journal</title>
+<link rel="icon" href="/app/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/app/assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Blessings">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="/app/assets/fonts/83afe278b6a6bb3c-s.p.2bn3s6zvc0dyp.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/app/assets/fonts/2a65768255d6b625-s.p.3u4lli0-axodc.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app/assets/library.css">
+<script src="/app/assets/library.js"></script>
+</head>
+<body class="min-h-dvh">
+  <main class="mx-auto max-w-2xl px-5 py-8"><a class="inline-flex min-h-[2.75rem] items-center text-lg text-gold underline" href="/app/">‹ My library</a>
+    <h1 class="mt-3 font-serif text-[2rem] leading-tight">My Journal</h1>
+    <p class="mt-1 text-lg text-gold-strong first-letter:uppercase" data-today></p>
+    <p class="mt-2 flex items-center gap-2 text-base text-muted"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock h-4 w-4 shrink-0" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Only you can read what you write here.</p>
+    <form class="mt-6 space-y-6" data-journal>
+      <section class="card space-y-5 px-5 py-5">
+        <p class="text-base font-semibold uppercase tracking-[0.14em] text-gold">☀️ This morning</p>
+        <label class="block"><span class="block font-serif text-xl text-ink">Today I am thankful for…</span><textarea name="thankful" class="mt-2 w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-faint focus:border-gold focus:outline-none" rows="2" maxlength="600"></textarea></label>
+        <label class="block"><span class="block font-serif text-xl text-ink">The sentence that touched me most is…</span><textarea name="sentence" class="mt-2 w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-faint focus:border-gold focus:outline-none" rows="2" maxlength="600"></textarea></label>
+        <label class="block"><span class="block font-serif text-xl text-ink">My small step of faith today will be…</span><textarea name="step" class="mt-2 w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-faint focus:border-gold focus:outline-none" rows="2" maxlength="600"></textarea></label>
+      </section>
+      <section class="card space-y-4 px-5 py-5">
+        <p class="text-base font-semibold uppercase tracking-[0.14em] text-gold">🌙 Tonight</p>
+        <label class="block"><span class="block font-serif text-xl text-ink">Where did I see God&#x27;s hand today?</span><textarea name="evening" class="mt-2 w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-faint focus:border-gold focus:outline-none" rows="2" maxlength="600"></textarea></label>
+      </section>
+      <p class="text-base text-red-200" role="status" data-state="empty" hidden>Write at least one line before saving.</p>
+      <p class="text-base text-red-200" role="alert" data-state="failed" hidden>This phone could not save your lines. Please write them on paper before you leave this page.</p>
+      <p class="check-pop flex items-center gap-2 text-lg text-gold-strong" role="status" data-state="saved" hidden><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check h-6 w-6" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Saved.</p>
+      <div class="check-pop rounded-2xl border border-gold/60 bg-gold/15 px-5 py-4" role="status" data-state="step" hidden>
+        <p class="flex items-center gap-2 font-serif text-xl text-white"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check h-6 w-6 text-gold-strong" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Your three lines are written. Step 2 is done.</p>
+      </div>
+      <button class="w-full text-lg btn-gold">Save my journal</button>
+    </form>
+    <section class="mt-12">
+      <h2 class="text-base font-semibold uppercase tracking-[0.14em] text-gold">My past days</h2>
+      <p class="mt-2 text-base text-muted" data-past-reread hidden>After seven days, reread everything from the beginning: you will see how many things the Lord has done quietly.</p>
+      <p class="card mt-3 px-5 py-4 text-lg text-muted" data-past-empty>Your first lines will appear here.</p>
+      <ol class="mt-3 space-y-3" data-past hidden></ol>
+    </section>
+    <p class="mt-10 text-base text-faint">Need help? Write to <a class="underline" data-support></a></p>
+  </main>
+  <script src="/app/assets/journal.js"></script>
+  <script src="/app/assets/chime.js"></script>
+  <script src="/app/journal/journal.js"></script>
+</body>
+</html>

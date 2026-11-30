@@ -4,6 +4,18 @@ Funil de venda do Time To Flourish (`/thrive`, `/up1` a `/up5`) e a Library do c
 
 O repositório é público. Nunca entram aqui dados de compradores (nomes, e-mails, pedidos de oração, comentários), senhas nem cookies de sessão.
 
+## Library
+
+A Library do comprador mora em `app/`: páginas paradas, sem etapa de build e sem dependência. O que o comprador faz (nome, Mornings, Journal) fica guardado só no aparelho dele, por `app/assets/library.js`.
+
+- **Bateria de testes**, da raiz do repositório (uns 2 minutos):
+  - `python3 tests/library/run.py` roda tudo, num servidor local.
+  - `python3 tests/library/run.py --only journal` roda só `tests/library/test_journal.py`.
+  - `python3 tests/library/run.py --base-url https://thesacredtest.com` roda a mesma bateria contra o site no ar.
+- **Links de checkout.** O dono põe o link de cada botão de compra em `app/assets/checkout.js`. Com a entrada vazia, o bloco de compra daquele Showcase fica escondido.
+- **Cópia bruta.** A captura da Library antiga traz dados da conta usada e textos de compradores: fica fora do Git, numa pasta ao lado do repositório. As ferramentas de `tools/library-import/` leem dela.
+- **Mudança na Library** entra por um ramo e só vai ao `main` com a bateria inteira passando.
+
 ## Agent skills
 
 ### Issue tracker

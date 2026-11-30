@@ -1,0 +1,159 @@
+/* Estado da Library. Único lugar que toca o armazenamento do navegador:
+   uma chave só, guardando um JSON. As páginas leem e gravam por window.Library.
+   Carregado no <head>, antes de a página pintar. */
+(function () {
+  'use strict';
+
+  var KEY = 'sacredtest:library:v1';
+  var WELCOME = '/app/welcome/';
+  var NAME_MAX = 40;
+
+  // Journal e pedido da Seed de volta: o que o comprador escreve nunca vai para a reserva.
+  var PRIVATE = ['journal', 'refund'];
+
+  // O armazenamento local do aparelho, ou null quando o navegador o recusa
+  // (tocar nele lança erro, ou nem a primeira gravação entra).
+  var store = null;
+  try {
+    store = window.localStorage;
+    if (store.getItem(KEY) === null) {
+      store.setItem(KEY + ':probe', '1');
+      store.removeItem(KEY + ':probe');
+    }
+  } catch (e) {
+    store = null;
+  }
+
+  // Sem armazenamento, o estado vive numa reserva enquanto a aba estiver aberta:
+  // window.name, que o próximo site aberto na aba consegue ler, e por isso as
+  // chaves PRIVATE ficam só na memória desta página. Com armazenamento, a
+  // reserva nunca é lida: outro site pode ter escrito nela antes de mandar o
+  // comprador para cá.
+  var memory = {};
+
+  function parse(raw) {
+    try {
+      var state = JSON.parse(raw);
+      if (state && typeof state === 'object' && !Array.isArray(state)) return state;
+    } catch (e) {}
+    return {};
+  }
+
+  function read() {
+    if (store) {
+      try { return parse(store.getItem(KEY)); } catch (e) { return {}; }
+    }
+    var state = window.name.indexOf(KEY) === 0 ? parse(window.name.slice(KEY.length)) : {};
+    PRIVATE.forEach(function (key) {
+      delete state[key];
+      if (Object.prototype.hasOwnProperty.call(memory, key)) state[key] = memory[key];
+    });
+    return state;
+  }
+
+  // Devolve true só quando o aparelho guardou de verdade.
+  function write(state) {
+    if (store) {
+      try {
+        store.setItem(KEY, JSON.stringify(state));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    var open = {};
+    Object.keys(state).forEach(function (key) {
+      if (PRIVATE.indexOf(key) < 0) open[key] = state[key];
+      else memory[key] = state[key];
+    });
+    window.name = KEY + JSON.stringify(open);
+    return false;
+  }
+
+  function cleanName(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  var Library = {
+    supportEmail: 'support@mail.newsmethod1.online',
+
+    get: function (key, fallback) {
+      var state = read();
+      return Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
+    },
+
+    // Grava e devolve se o aparelho guardou. false: o valor some ao fechar a
+    // aba (ou a página, para Journal e pedido), e a página avisa o comprador.
+    set: function (key, value) {
+      var state = read();
+      state[key] = value;
+      return write(state);
+    },
+
+    name: function () { return cleanName(Library.get('name', '')); },
+
+    // Grava o primeiro nome e o reescreve na página. Devolve o nome gravado,
+    // ou '' (sem gravar) quando veio vazio.
+    setName: function (value) {
+      var name = cleanName(value);
+      if (name) {
+        Library.set('name', name);
+        Library.fill();
+      }
+      return name;
+    },
+
+    // Data local de hoje, AAAA-MM-DD, calculada a cada chamada.
+    today: function () {
+      var now = new Date();
+      return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    },
+
+    // 'AAAA-MM-DD' -> Date desse dia, na hora local do aparelho.
+    date: function (ymd) {
+      var parts = String(ymd).split('-');
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    },
+
+    // Desenha agora e de novo sempre que a página volta a aparecer: a aba volta
+    // para a frente, o botão de voltar do navegador traz a página guardada, ou
+    // a Library ficou aberta de um dia para o outro.
+    onShow: function (draw) {
+      draw();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+      window.addEventListener('pageshow', function () { draw(); });
+    },
+
+    // Escreve o nome em [data-name] e o e-mail de suporte em [data-support],
+    // sempre como texto. Roda sozinho ao carregar; chame de novo depois de
+    // criar elementos marcados.
+    fill: function (root) {
+      var scope = root || document;
+      var name = Library.name();
+      Array.prototype.forEach.call(scope.querySelectorAll('[data-name]'), function (el) {
+        el.textContent = name;
+      });
+      Array.prototype.forEach.call(scope.querySelectorAll('[data-support]'), function (el) {
+        el.textContent = Library.supportEmail;
+        if (el.tagName === 'A') el.href = 'mailto:' + Library.supportEmail;
+      });
+    }
+  };
+
+  window.Library = Library;
+
+  var here = location.pathname.replace(/index\.html$/, '');
+  if (!Library.name() && here !== WELCOME) {
+    document.documentElement.style.display = 'none';
+    location.replace(WELCOME + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+    return;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { Library.fill(); });
+  } else {
+    Library.fill();
+  }
+})();
