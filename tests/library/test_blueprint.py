@@ -7,6 +7,7 @@ from playwright.sync_api import expect
 from support import BrowserCase
 
 TIME_TO_FLOURISH = "/app/p/time-to-flourish/"
+PATH = "/app/journey/blueprint/"
 
 # O guia de 290 páginas da Library antiga, byte a byte.
 BLUEPRINT_BYTES = 2_029_198
@@ -54,3 +55,51 @@ class Blueprint(BrowserCase):
         # salvar não abre outra aba nem tira o comprador da página
         self.assertEqual(opened, [])
         expect(page.get_by_role("heading", level=1)).to_have_text("Time To Flourish")
+
+
+class ThirtyDayPath(BrowserCase):
+    def today(self, page):
+        return page.locator("section", has=page.get_by_text("Your day today"))
+
+    def test_path_opens_on_day_1_with_the_intention_and_what_to_read(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Faith & Abundance Blueprint")
+        expect(page.get_by_text("0 of 30 days")).to_be_visible()
+
+        today = self.today(page)
+        expect(today.get_by_text("Day 1", exact=True)).to_be_visible()
+        expect(today.get_by_text("1 · Faith and Trust")).to_be_visible()
+        expect(today.get_by_text("“I choose to trust God”")).to_be_visible()
+        expect(today.get_by_text("Opening + #1")).to_be_visible()
+        expect(today.get_by_role("button", name="I completed Day 1")).to_be_visible()
+        expect(today.get_by_role("link", name="Open the Blueprint")).to_have_attribute(
+            "href", "/app/assets/faith-abundance-blueprint.pdf"
+        )
+        expect(page.get_by_role("listitem")).to_have_count(30)
+
+    def test_completing_a_day_marks_it_and_the_next_one_opens_the_morning_after(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        today = self.today(page)
+        today.get_by_role("button", name="I completed Day 1").click()
+
+        expect(today.get_by_text("Day 1 is done.")).to_be_visible()
+        expect(today.get_by_text("Day 2 opens tomorrow morning.")).to_be_visible()
+        expect(today.get_by_role("button")).to_have_count(0)
+        expect(page.get_by_text("1 of 30 days")).to_be_visible()
+
+        self.set_clock("2026-11-30 07:00")
+        page.goto(PATH)
+        expect(today.get_by_text("Day 2", exact=True)).to_be_visible()
+        expect(today.get_by_text("1 · Faith and Trust")).to_be_visible()
+        expect(today.get_by_text("“I entrust my decisions to the Lord”")).to_be_visible()
+        expect(today.get_by_text("#2", exact=True)).to_be_visible()
+        expect(today.get_by_text("is done")).to_be_hidden()
+        expect(today.get_by_text("opens tomorrow morning")).to_be_hidden()
+        expect(page.get_by_text("1 of 30 days")).to_be_visible()
+
+        today.get_by_role("button", name="I completed Day 2").click()
+        expect(today.get_by_text("Day 2 is done.")).to_be_visible()
+        expect(today.get_by_text("Day 3 opens tomorrow morning.")).to_be_visible()
+        expect(page.get_by_text("2 of 30 days")).to_be_visible()
