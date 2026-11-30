@@ -6,6 +6,8 @@
   var LIBRARY_URL = 'https://thesacredtest.com/app/';
   var select = document.querySelector('[data-reminder-hour]');
   var link = document.querySelector('[data-reminder-add]');
+  var on = document.querySelector('[data-reminder-on]');
+  var saved = document.querySelector('[data-reminder-saved]');
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -73,6 +75,18 @@
     link.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(calendarFile(Number(select.value)));
   }
 
+  // O aviso diz a hora que foi para o calendário, não a que está só marcada no seletor.
+  function showSaved() {
+    on.hidden = Library.reminder.hour() === null;
+    saved.textContent = Library.reminder.label();
+  }
+
+  if (Library.reminder.hour() !== null) select.value = Library.reminder.hour();
   select.addEventListener('change', refresh);
+  link.addEventListener('click', function () {
+    Library.reminder.setHour(Number(select.value));
+    showSaved();
+  });
   refresh();
+  showSaved();
 })();

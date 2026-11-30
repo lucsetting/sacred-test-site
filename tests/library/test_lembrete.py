@@ -12,6 +12,16 @@ HOURS = (
 )
 LIBRARY = "https://thesacredtest.com/app/"
 
+# Anota em window.__asked qualquer pedido de notificação, de service worker ou de push.
+NOTIFICATION_SPY = """(() => {
+  window.__asked = [];
+  const note = what => () => { window.__asked.push(what); return Promise.resolve('denied'); };
+  if (!window.Notification) window.Notification = function () {};
+  window.Notification.requestPermission = note('notification');
+  if (navigator.serviceWorker) navigator.serviceWorker.register = note('service worker');
+  if (window.PushManager) PushManager.prototype.subscribe = note('push');
+})();"""
+
 # --- Leitor de iCalendar (RFC 5545), só com o que este teste confere -------------------------
 
 # nome *(";" parâmetro "=" valor *("," valor)) ":" valor  (seção 3.1)
@@ -178,3 +188,62 @@ class Lembrete(BrowserCase):
 
         page.goto("/app/reminder/")
         self.assertNotEqual(self.event_from(page).value("UID"), first)
+
+    def test_chosen_time_is_there_on_the_next_visit(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        expect(page.get_by_text("Your reminder is set")).to_be_hidden()
+
+        page.get_by_label("At what time?").select_option(label="9:00 PM")
+        self.add_to_calendar(page)
+        expect(page.get_by_text("Your reminder is set for every day at 9:00 PM.")).to_be_visible()
+        page.close()
+
+        page = self.new_page()
+        page.goto("/app/reminder/")
+        expect(page.get_by_label("At what time?").locator("option:checked")).to_have_text("9:00 PM")
+        expect(page.get_by_text("Your reminder is set for every day at 9:00 PM.")).to_be_visible()
+        self.assertEqual(self.event_from(page).value("DTSTART"), "20261129T210000")
+
+    def test_a_new_time_only_counts_after_it_goes_to_the_calendar(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        self.add_to_calendar(page)  # 7:00 AM, a hora que já vem marcada
+        page.get_by_label("At what time?").select_option(label="8:00 AM")  # olhou outra hora e saiu
+        page.close()
+
+        page = self.new_page()
+        page.goto("/app/reminder/")
+        expect(page.get_by_label("At what time?").locator("option:checked")).to_have_text("7:00 AM")
+        expect(page.get_by_text("Your reminder is set for every day at 7:00 AM.")).to_be_visible()
+
+    def test_another_page_can_read_the_reminder_time(self):
+        """O que a Journey usa: carrega /app/assets/reminder.js e lê Library.reminder."""
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/")
+        page.add_script_tag(url="/app/assets/reminder.js")
+        self.assertIsNone(page.evaluate("() => Library.reminder.hour()"))
+        self.assertEqual(page.evaluate("() => Library.reminder.label()"), "")
+        self.assertEqual(
+            page.evaluate("() => Array.from({ length: 19 }, (_, i) => Library.reminder.label(i + 4))"), HOURS
+        )
+
+        page.goto("/app/reminder/")
+        page.get_by_label("At what time?").select_option(label="12:00 PM")
+        self.add_to_calendar(page)
+
+        page.goto("/app/")
+        page.add_script_tag(url="/app/assets/reminder.js")
+        self.assertEqual(page.evaluate("() => Library.reminder.hour()"), 12)
+        self.assertEqual(page.evaluate("() => Library.reminder.label()"), "12:00 PM")
+
+    def test_page_never_asks_to_send_notifications(self):
+        self.context.add_init_script(NOTIFICATION_SPY)
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        page.get_by_label("At what time?").select_option(label="5:00 AM")
+        self.add_to_calendar(page)
+
+        self.assertEqual(page.evaluate("() => window.__asked"), [])
+        for gone in ("Turn on my reminder on this phone", "Send me a test now", "allow notifications"):
+            expect(page.get_by_text(gone)).to_have_count(0)
