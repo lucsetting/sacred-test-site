@@ -34,6 +34,7 @@
         <label class="block"><span class="block font-serif text-xl text-ink">Where did I see God&#x27;s hand today?</span><textarea name="evening" class="mt-2 w-full rounded-2xl border border-line bg-surface-strong px-4 py-3 text-lg leading-relaxed text-ink placeholder:text-faint focus:border-gold focus:outline-none" rows="2" maxlength="600"></textarea></label>
       </section>
       <p class="text-base text-red-200" role="status" data-state="empty" hidden>Write at least one line before saving.</p>
+      <p class="text-base text-red-200" role="alert" data-state="failed" hidden>This phone could not save your lines. Please write them on paper before you leave this page.</p>
       <p class="check-pop flex items-center gap-2 text-lg text-gold-strong" role="status" data-state="saved" hidden><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check h-6 w-6" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Saved.</p>
       <div class="check-pop rounded-2xl border border-gold/60 bg-gold/15 px-5 py-4" role="status" data-state="step" hidden>
         <p class="flex items-center gap-2 font-serif text-xl text-white"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check h-6 w-6 text-gold-strong" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Your three lines are written. Step 2 is done.</p>
@@ -48,6 +49,7 @@
     </section>
   </main>
   <script src="/app/assets/journal.js"></script>
+  <script src="/app/assets/chime.js"></script>
   <script src="/app/journal/journal.js"></script>
 </body>
 </html>

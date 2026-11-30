@@ -29,17 +29,26 @@
       return lines(all()[date || Library.today()]);
     },
 
-    // Grava a entrada de hoje. Devolve 'empty' (nada escrito, nada gravado),
-    // 'step' (as três linhas da manhã ficaram completas agora) ou 'saved'.
-    save: function (written) {
-      var entry = lines(written);
-      if (!FIELDS.some(function (field) { return entry[field]; })) return 'empty';
+    // Grava na entrada de `date` (hoje, se vier sem) só as linhas presentes em
+    // `written`; as outras ficam como estão guardadas, para uma página aberta
+    // antes não apagar o que outra gravou. Entrada que fica sem linha nenhuma
+    // sai do Journal. Devolve 'empty' (nada escrito e nada guardado: nada
+    // muda), 'failed' (o aparelho não guardou), 'step' (as três linhas da manhã
+    // de hoje ficaram completas agora) ou 'saved'.
+    save: function (written, date) {
+      var day = date || Library.today();
       var journal = all();
-      var today = Library.today();
-      var hadThree = threeLines(lines(journal[today]));
-      journal[today] = entry;
-      Library.set('journal', journal);
-      return threeLines(entry) && !hadThree ? 'step' : 'saved';
+      var before = lines(journal[day]);
+      var entry = lines(before);
+      FIELDS.forEach(function (field) {
+        if (written && Object.prototype.hasOwnProperty.call(written, field)) entry[field] = String(written[field] || '').trim();
+      });
+      var hasLines = FIELDS.some(function (field) { return entry[field]; });
+      if (!hasLines && !journal[day]) return 'empty';
+      if (hasLines) journal[day] = entry;
+      else delete journal[day];
+      if (!Library.set('journal', journal)) return 'failed';
+      return threeLines(entry) && !threeLines(before) && day === Library.today() ? 'step' : 'saved';
     },
 
     // As três linhas da manhã de hoje estão escritas (passo 2 do cartão "Today").

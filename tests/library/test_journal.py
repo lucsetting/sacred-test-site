@@ -3,12 +3,13 @@ import re
 
 from playwright.sync_api import expect
 
-from support import BrowserCase
+from support import BLOCKED_STORAGE, FULL_STORAGE, BrowserCase
 
 THANKFUL = "Today I am thankful for…"
 SENTENCE = "The sentence that touched me most is…"
 STEP = "My small step of faith today will be…"
 EVENING = "Where did I see God's hand today?"
+NOT_SAVED = "This phone could not save your lines. Please write them on paper before you leave this page."
 
 
 class Journal(BrowserCase):
@@ -220,3 +221,128 @@ class Journal(BrowserCase):
         expect(page.get_by_text("Monday, November 30")).to_be_visible()
         expect(page.get_by_label(EVENING)).to_have_value("")
         expect(page.get_by_role("listitem")).to_contain_text("a stranger held the door")
+
+    def test_saving_in_a_second_tab_keeps_the_lines_written_in_the_first(self):
+        first = self.named_page("Maria", now="2026-11-29 08:00")
+        first.goto("/app/journal/")
+        second = self.new_page()  # o Journal aberto duas vezes no mesmo aparelho, ainda vazio
+        second.goto("/app/journal/")
+
+        first.get_by_label(THANKFUL).fill("my daughter's call")
+        first.get_by_label(SENTENCE).fill("I open my hands to receive")
+        first.get_by_label(STEP).fill("calling my sister")
+        self.save(first)
+        expect(first.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
+
+        second.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(second)
+        expect(second.get_by_text("Saved.")).to_be_visible()
+        # as linhas gravadas pela outra aba aparecem nesta, em vez de serem apagadas
+        expect(second.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+
+        page = self.new_page()
+        page.goto("/app/journal/")
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+        expect(page.get_by_label(SENTENCE)).to_have_value("I open my hands to receive")
+        expect(page.get_by_label(STEP)).to_have_value("calling my sister")
+        expect(page.get_by_label(EVENING)).to_have_value("a stranger held the door")
+        page.goto("/app/")
+        expect(page.get_by_role("link", name="You wrote your three lines")).to_be_visible()
+
+    def test_a_line_the_buyer_erases_is_erased_and_erasing_them_all_removes_the_day(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+
+        page.get_by_label(EVENING).fill("")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        page.reload()
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+        expect(page.get_by_label(EVENING)).to_have_value("")
+
+        page.get_by_label(THANKFUL).fill("")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        expect(page.get_by_text("Write at least one line before saving.")).to_be_hidden()
+        page.reload()
+        for label in (THANKFUL, SENTENCE, STEP, EVENING):
+            expect(page.get_by_label(label)).to_have_value("")
+
+        self.set_clock("2026-11-30 08:00")
+        page.goto("/app/journal/")
+        expect(page.get_by_text("Your first lines will appear here.")).to_be_visible()
+        expect(page.get_by_role("listitem")).to_have_count(0)
+
+    def test_lines_typed_before_midnight_and_not_saved_stay_on_the_day_they_were_written(self):
+        page = self.named_page("Maria", now="2026-11-29 23:55")
+        page.goto("/app/journal/")
+        page.get_by_label(EVENING).fill("a stranger held the door")
+
+        self.set_clock("2026-11-30 00:05")
+        # o comprador volta ao celular com o Journal ainda aberto, sem ter salvado
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+
+        expect(page.get_by_text("Monday, November 30")).to_be_visible()
+        expect(page.get_by_label(EVENING)).to_have_value("")
+        day = page.get_by_role("listitem")
+        expect(day).to_contain_text("Sunday, November 29")
+        expect(day).to_contain_text("a stranger held the door")
+
+    def test_saving_just_after_midnight_writes_on_the_day_the_page_shows(self):
+        page = self.named_page("Maria", now="2026-11-29 23:55")
+        page.goto("/app/journal/")
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        page.get_by_label(SENTENCE).fill("I open my hands to receive")
+        page.get_by_label(STEP).fill("calling my sister")
+
+        self.set_clock("2026-11-30 00:02")  # a página ficou na frente o tempo todo
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        expect(page.get_by_text("Sunday, November 29")).to_be_visible()
+
+        page.goto("/app/journal/")
+        expect(page.get_by_text("Monday, November 30")).to_be_visible()
+        for label in (THANKFUL, SENTENCE, STEP, EVENING):
+            expect(page.get_by_label(label)).to_have_value("")
+        day = page.get_by_role("listitem")
+        expect(day).to_contain_text("Sunday, November 29")
+        expect(day).to_contain_text("calling my sister")
+        page.goto("/app/")
+        expect(page.get_by_role("link", name="Write my three lines")).to_be_visible()
+
+    def test_when_the_phone_cannot_keep_the_lines_the_journal_says_so(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        page.evaluate(FULL_STORAGE)
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        self.save(page)
+        expect(page.get_by_role("alert")).to_have_text(NOT_SAVED)
+        expect(page.get_by_text("Saved.")).to_be_hidden()
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+
+        # virar o dia não leva embora o que o aparelho não guardou
+        self.set_clock("2026-11-30 08:00")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(page.get_by_role("alert")).to_have_text(NOT_SAVED)
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+
+    def test_with_storage_blocked_the_journal_warns_and_leaves_no_line_in_the_tab(self):
+        self.context.add_init_script(BLOCKED_STORAGE)
+        page = self.new_page(now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        page.get_by_label("What is your first name?").fill("Maria")
+        page.get_by_role("button", name="Open my library").click()
+        page.get_by_role("link", name="Skip for now").click()
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        self.save(page)
+        expect(page.get_by_role("alert")).to_have_text(NOT_SAVED)
+        # o que o próximo site aberto nesta aba conseguiria ler
+        self.assertNotIn("daughter", page.evaluate("() => window.name"))
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")

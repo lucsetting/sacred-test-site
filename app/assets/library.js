@@ -111,6 +111,21 @@
       return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     },
 
+    // 'AAAA-MM-DD' -> Date desse dia, na hora local do aparelho.
+    date: function (ymd) {
+      var parts = String(ymd).split('-');
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    },
+
+    // Desenha agora e de novo sempre que a página volta a aparecer: a aba volta
+    // para a frente, o botão de voltar do navegador traz a página guardada, ou
+    // a Library ficou aberta de um dia para o outro.
+    onShow: function (draw) {
+      draw();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+      window.addEventListener('pageshow', function () { draw(); });
+    },
+
     // Escreve o nome em [data-name] e o e-mail de suporte em [data-support],
     // sempre como texto. Roda sozinho ao carregar; chame de novo depois de
     // criar elementos marcados.

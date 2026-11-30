@@ -16,34 +16,6 @@
     button.className = state === 'step' ? quietClass : saveClass;
   }
 
-  // O sino suave da Library antiga (playChime "tap"): um lá de 880 Hz com três
-  // harmônicos, feito na hora com WebAudio, e uma vibração curta.
-  var audio = null;
-  function chime() {
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state === 'suspended') audio.resume();
-      var at = audio.currentTime + 0.03;
-      var bell = audio.createGain();
-      bell.gain.setValueAtTime(0.0001, at);
-      bell.gain.exponentialRampToValueAtTime(0.11, at + 0.015);
-      bell.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
-      bell.connect(audio.destination);
-      [[1, 1], [2, 0.32], [2.76, 0.16], [5.4, 0.05]].forEach(function (partial) {
-        var tone = audio.createOscillator();
-        var level = audio.createGain();
-        tone.type = 'sine';
-        tone.frequency.value = 880 * partial[0];
-        level.gain.value = partial[1];
-        tone.connect(level);
-        level.connect(bell);
-        tone.start(at);
-        tone.stop(at + 1.15);
-      });
-    } catch (e) {}
-    try { navigator.vibrate(24); } catch (e) {}
-  }
-
   // "Sunday, November 29"; o ano só aparece quando não é o ano corrente.
   function dayName(date) {
     var format = { weekday: 'long', month: 'long', day: 'numeric' };
@@ -58,20 +30,45 @@
     return el;
   }
 
-  document.querySelector('[data-today]').textContent = dayName(new Date());
+  // O dia desta página: é nele que as linhas são gravadas, mesmo que o
+  // comprador salve depois da meia-noite com a página ainda aberta.
+  var shown = Library.today();
+  document.querySelector('[data-today]').textContent = dayName(Library.date(shown));
 
-  var entry = Library.journal.entry();
-  var fields = Object.keys(entry);
-  fields.forEach(function (field) {
-    form.elements[field].value = entry[field];
-  });
+  var fields = Object.keys(Library.journal.entry(shown));
+  var loaded = {}; // o que cada campo tinha ao abrir a página ou ao salvar por último
+
+  function fill() {
+    var entry = Library.journal.entry(shown);
+    fields.forEach(function (field) {
+      form.elements[field].value = loaded[field] = entry[field];
+    });
+  }
+
+  // Só as linhas em que o comprador mexeu nesta página.
+  function touched() {
+    var written = {};
+    fields.forEach(function (field) {
+      if (form.elements[field].value !== loaded[field]) written[field] = form.elements[field].value;
+    });
+    return written;
+  }
+
+  function save() {
+    var state = Library.journal.save(touched(), shown);
+    // o que outra aba gravou nas linhas em que esta não mexeu passa a aparecer aqui
+    if (state === 'step' || state === 'saved') fill();
+    show(state);
+    return state;
+  }
+
+  fill();
 
   var past = Library.journal.past();
   var list = document.querySelector('[data-past]');
   past.forEach(function (day) {
-    var ymd = day.date.split('-');
     var item = add(list, 'li', 'card px-5 py-4', '');
-    add(item, 'p', 'font-serif text-xl text-gold-strong', dayName(new Date(ymd[0], ymd[1] - 1, ymd[2])));
+    add(item, 'p', 'font-serif text-xl text-gold-strong', dayName(Library.date(day.date)));
     fields.forEach(function (field) {
       if (!day[field]) return;
       add(item, 'p', 'mt-3 text-base text-faint', form.elements[field].labels[0].textContent);
@@ -82,24 +79,19 @@
   document.querySelector('[data-past-reread]').hidden = !past.length;
   document.querySelector('[data-past-empty]').hidden = !!past.length;
 
-  // Journal deixado aberto de um dia para o outro: ao voltar, abre no dia novo,
-  // para as linhas de ontem não serem gravadas de novo como as de hoje.
-  var shown = Library.today();
-  function turnDay() {
-    if (!document.hidden && Library.today() !== shown) location.reload();
-  }
-  document.addEventListener('visibilitychange', turnDay);
-  window.addEventListener('pageshow', turnDay);
+  // Journal deixado aberto de um dia para o outro: ao voltar, abre no dia novo.
+  // O que foi digitado e não salvo fica antes guardado no dia em que foi
+  // escrito; se o aparelho não guardar, a página fica como está, com o aviso.
+  Library.onShow(function () {
+    if (Library.today() === shown) return;
+    if (Object.keys(touched()).length && save() === 'failed') return;
+    form.reset(); // para o navegador não devolver as linhas de ontem aos campos do dia novo
+    location.reload();
+  });
 
   form.addEventListener('input', function () { show('idle'); });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
-    var written = {};
-    fields.forEach(function (field) {
-      written[field] = form.elements[field].value;
-    });
-    var state = Library.journal.save(written);
-    show(state);
-    if (state === 'step') chime();
+    if (save() === 'step') Library.chime('tap');
   });
 })();
