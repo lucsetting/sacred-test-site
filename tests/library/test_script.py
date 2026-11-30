@@ -149,3 +149,115 @@ class Script(BrowserCase):
         expect(page.get_by_text("Your candle is lit. Come back tomorrow morning.")).to_be_visible()
         expect(page.get_by_role("button", name="Amen. I prayed today.")).to_be_hidden()
         expect(page.get_by_role("dialog")).to_be_hidden()
+
+    def test_amen_again_on_the_same_day_does_not_count_another_morning(self):
+        first = self.named_page("Maria", now="2026-11-29 07:30")
+        first.goto(SCRIPT)
+        second = self.new_page()  # o Script aberto duas vezes no mesmo aparelho
+        second.goto(SCRIPT)
+
+        first.get_by_role("button", name="Amen. I prayed today.").click()
+        expect(first.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+
+        self.set_clock("2026-11-29 21:00")
+        second.get_by_role("button", name="Amen. I prayed today.").click()
+        expect(second.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+        expect(second.get_by_role("dialog")).to_be_hidden()
+        expect(second.get_by_role("button", name="Amen. I prayed today.")).to_be_hidden()
+
+    def test_next_day_amen_counts_a_new_morning(self):
+        page = self.named_page("Maria", now="2026-11-29 23:50")
+        amen = page.get_by_role("button", name="Amen. I prayed today.")
+        page.goto(SCRIPT)
+        amen.click()
+        expect(page.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+
+        self.set_clock("2026-11-30 00:10")  # outro dia do calendário, vinte minutos depois
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today.")).to_be_hidden()
+        amen.click()
+
+        celebration = page.get_by_role("dialog", name="Amen, Maria.")
+        expect(celebration.get_by_text("Candle 2 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_role("img", name="2 / 7")).to_be_visible()
+        expect(celebration.get_by_text("“You came back. I was waiting for you.”")).to_be_visible()
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 2.")).to_be_visible()
+
+    def test_mornings_keep_counting_after_a_missed_day_and_past_the_seventh(self):
+        page = self.named_page("Maria")
+        days = ["11-20", "11-21", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28"]  # o dia 22 faltou
+        for day in days:
+            self.set_clock(f"2026-{day} 07:00")
+            page.goto(SCRIPT)
+            page.get_by_role("button", name="Amen. I prayed today.").click()
+            expect(page.get_by_role("dialog")).to_be_visible()
+
+        celebration = page.get_by_role("dialog")
+        expect(celebration.get_by_text("Morning 8", exact=True)).to_be_visible()
+        expect(celebration.get_by_role("img", name="7 / 7")).to_be_visible()
+        expect(celebration.get_by_text("“I am with you this morning, and every morning.”")).to_be_visible()
+
+        celebration.get_by_role("link", name="Back to my library").click()
+        expect(page.get_by_role("heading", name="Morning 8", exact=True)).to_be_visible()
+        expect(page.get_by_role("img", name="7 / 7")).to_be_visible()
+        self.set_clock("2026-11-29 07:00")
+        page.goto("/app/")
+        expect(page.get_by_role("heading", name="Morning 9", exact=True)).to_be_visible()
+
+    def test_script_left_open_overnight_offers_amen_again(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        amen = page.get_by_role("button", name="Amen. I prayed today.")
+        page.goto(SCRIPT)
+        amen.click()
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+
+        # o comprador volta à Library instalada na manhã seguinte, sem recarregar a página
+        self.set_clock("2026-11-30 07:30")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+
+        expect(page.get_by_text("You prayed today.")).to_be_hidden()
+        amen.click()
+        expect(page.get_by_text("Candle 2 of 7 is lit")).to_be_visible()
+
+    def test_today_card_shows_the_morning_and_marks_the_script_step_done(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto("/app/")
+        today = page.locator("section").filter(has_text="Today ·")
+        expect(today.get_by_role("heading", name="Morning 1 of 7")).to_be_visible()
+        expect(today.get_by_role("img", name="0 / 7")).to_be_visible()
+        expect(today.get_by_text("You prayed your Script")).to_be_hidden()
+
+        today.get_by_role("link", name="Pray my Script").click()
+        expect(page).to_have_url(re.compile(re.escape(SCRIPT) + "$"))
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+        page.get_by_role("link", name="Back to my library").click()
+
+        expect(today.get_by_role("heading", name="Morning 1 of 7")).to_be_visible()
+        expect(today.get_by_role("img", name="1 / 7")).to_be_visible()
+        expect(today.get_by_role("link", name="You prayed your Script")).to_be_visible()
+        expect(today.get_by_text("Pray my Script")).to_be_hidden()
+
+        # no dia seguinte o passo volta a ficar por fazer, na Morning seguinte
+        self.set_clock("2026-11-30 07:30")
+        page.goto("/app/")
+        expect(today.get_by_role("heading", name="Morning 2 of 7")).to_be_visible()
+        expect(today.get_by_role("img", name="1 / 7")).to_be_visible()
+        expect(today.get_by_role("link", name="Pray my Script")).to_be_visible()
+        expect(today.get_by_text("You prayed your Script")).to_be_hidden()
+
+    def test_closing_and_reopening_keeps_the_morning(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+        expect(page.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+        page.close()
+
+        page = self.new_page()
+        page.goto("/app/")
+        expect(page.get_by_role("heading", name="Morning 1 of 7")).to_be_visible()
+        expect(page.get_by_role("img", name="1 / 7")).to_be_visible()
+        expect(page.get_by_role("link", name="You prayed your Script")).to_be_visible()
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
