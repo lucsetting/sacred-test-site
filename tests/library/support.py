@@ -89,7 +89,7 @@ class BrowserCase(unittest.TestCase):
         self.addCleanup(lambda: self.context.close())
 
     def new_device(self):
-        """Troca o aparelho do teste por um novo, com o armazenamento limpo."""
+        """Troca o aparelho do teste por um novo: armazenamento limpo e relógio de volta ao real."""
         if self.context:
             self.context.close()
         browser = _browser(self.profile)
