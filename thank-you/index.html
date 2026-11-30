@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0805">
+<title>Thank You — Your Library Is Ready</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root { --gold:#f3c34e; --gold2:#f7d873; --gold3:#e0a91d; --edge:#b8911f; --ink:#1a1206; --cream:#fff7e6; --muted:#d8cba7; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; background:#0b0805; }
+  body { margin:0; color:var(--cream); background:#0b0805; font:20px/1.6 Georgia, 'Times New Roman', serif; }
+  /* a camada passa das bordas: cobre a área atrás das barras do iPhone */
+  body::before { content:""; position:fixed; inset:-20vh 0; z-index:-1;
+    background:linear-gradient(rgba(6,4,2,.82), rgba(6,4,2,.92)), url(/thrive/media/thrive/background.jpg) center / cover no-repeat #0b0805; }
+  main { max-width:560px; margin:0 auto; padding:28px 18px 40px; }
+  .logo { display:block; width:150px; height:auto; margin:0 auto 10px; }
+  .done { width:64px; height:64px; margin:6px auto 12px; border-radius:50%; display:grid; place-items:center;
+    background:linear-gradient(180deg, var(--gold2), var(--gold3)); color:var(--ink); font-size:38px; font-weight:bold; }
+  h1 { margin:0 0 10px; font-size:34px; line-height:1.2; text-align:center; color:var(--gold); }
+  .lead { margin:0 0 24px; text-align:center; font-size:21px; }
+  h2 { margin:34px 0 14px; font-size:25px; line-height:1.25; color:var(--gold); text-align:center; }
+
+  form { margin:0; }
+  label { display:block; margin:0 0 16px; }
+  label span { display:block; margin:0 0 6px; font-size:19px; font-weight:bold; }
+  label small { display:block; margin:6px 0 0; font-size:16px; color:var(--muted); }
+  input { width:100%; padding:16px; font:22px/1.3 Georgia, serif; color:var(--ink); background:#fffdf7;
+    border:2px solid var(--edge); border-radius:12px; }
+  input:focus { outline:3px solid var(--gold); outline-offset:2px; }
+  .ask { margin:0 0 14px; font-size:19px; color:var(--muted); text-align:center; }
+  .error { margin:0 0 14px; padding:12px 14px; border-radius:10px; background:rgba(220,38,38,.18); border:1px solid #f87171; font-size:18px; }
+  .cta { display:block; width:100%; margin:8px 0 0; padding:20px 18px; border:0; border-radius:16px; cursor:pointer;
+    font:bold 25px/1.2 Georgia, serif; color:var(--ink); text-align:center;
+    background:linear-gradient(180deg, var(--gold2), var(--gold3)); box-shadow:0 5px 0 var(--edge), 0 0 26px rgba(243,195,78,.3); }
+  .cta:active { transform:translateY(2px); box-shadow:0 2px 0 var(--edge); }
+  .cta:focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
+  .under { margin:14px 0 0; text-align:center; font-size:17px; color:var(--muted); }
+
+  .steps { counter-reset:passo; margin:0; padding:0; list-style:none; display:grid; gap:18px; }
+  .steps li { counter-increment:passo; position:relative; padding:0 0 0 56px; min-height:42px; }
+  .steps li::before { content:counter(passo); position:absolute; left:0; top:0; width:42px; height:42px; border-radius:50%;
+    display:grid; place-items:center; font-weight:bold; color:var(--ink); background:linear-gradient(180deg, var(--gold2), var(--gold3)); }
+  .steps b { display:block; }
+  .steps span { color:var(--muted); font-size:18px; }
+
+  .card { padding:20px 18px; border:2px solid var(--gold); border-radius:16px; background:rgba(8,6,3,.85); text-align:center; }
+  .card p { margin:0 0 10px; }
+  .address { display:block; margin:8px 0 12px; padding:12px; border-radius:10px; background:rgba(243,195,78,.12);
+    font-size:min(26px, 5.6vw); font-weight:bold; color:var(--gold); letter-spacing:.5px; white-space:nowrap; }
+  .help { margin:30px 0 0; text-align:center; font-size:18px; color:var(--muted); }
+  .help a { color:var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/thrive/media/thrive/logo-flourish.webp" width="800" height="733" alt="Time To Flourish">
+  <div class="done" aria-hidden="true">✓</div>
+  <h1 id="title">Thank you!</h1>
+  <p class="lead">Your order is complete. Your Script and your Blueprint are ready for you <b>right now</b>.</p>
+
+  <form id="open" novalidate>
+    <p class="ask" id="ask" hidden>Before you open it, please tell us two things:</p>
+    <p class="error" id="error" role="alert" hidden></p>
+    <label id="emailRow" hidden><span>Your email</span>
+      <input type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120"></label>
+    <label id="nameRow" hidden><span>Your first name</span>
+      <input type="text" name="name" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="40">
+      <small>Your Script is written with your first name.</small></label>
+    <button class="cta" type="submit">Open My Library</button>
+    <p class="under">No password. Nothing to download. It opens right here.</p>
+  </form>
+
+  <h2>What happens next</h2>
+  <ol class="steps">
+    <li><b>Tap the gold button above.</b><span>Your Library opens with your name on it.</span></li>
+    <li><b>Read your Divine Manifestation Script.</b><span>Seven minutes, out loud, every morning.</span></li>
+    <li><b>Keep your Library close.</b><span>Inside, we show you step by step how to put it on your home screen, just like an app.</span></li>
+  </ol>
+
+  <h2>How to come back later</h2>
+  <div class="card">
+    <p>Any time, open your internet browser and type:</p>
+    <span class="address">thesacredtest.com/app</span>
+    <p>Tip: take a picture of this screen, so you always have it.</p>
+  </div>
+
+  <p class="help">Need help? Write to us at<br><a href="mailto:support@mail.newsmethod1.online">support@mail.newsmethod1.online</a></p>
+</main>
+<script>
+/* Obrigado: abre a Library já com o nome e o e-mail do comprador (vão depois do #, para a /app/welcome/).
+   De onde vêm: do link da KashPay, se ela mandar; senão do que a pessoa digitou no quiz, neste navegador.
+   O que faltar, a página pergunta nas caixas. */
+(function () {
+  var q = new URLSearchParams(location.search), stored = {};
+  try { stored.name = localStorage.getItem('flourish_name') || ''; stored.email = localStorage.getItem('flourish_email') || ''; } catch (e) {}
+  function first(keys) { for (var i = 0; i < keys.length; i++) { var v = (q.get(keys[i]) || '').trim(); if (v) return v; } return ''; }
+  function cleanName(v) { v = String(v || '').replace(/[<>&"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); return v.indexOf('@') < 0 ? v : ''; }
+  function cleanEmail(v) { v = String(v || '').trim().toLowerCase(); return /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,24}$/.test(v) ? v : ''; }
+
+  // nome completo vindo do checkout: fica só o primeiro nome
+  var name = cleanName(first(['first_name', 'firstname'])) || cleanName(first(['name', 'customer_name', 'buyer_name']).split(' ')[0]) || cleanName(stored.name);
+  var email = cleanEmail(first(['email', 'customer_email', 'buyer_email'])) || cleanEmail(stored.email);
+
+  var form = document.getElementById('open'), err = document.getElementById('error');
+  form.elements.name.value = name;
+  form.elements.email.value = email;
+  if (name) document.getElementById('title').textContent = 'Thank you, ' + name + '!';
+  if (!email) document.getElementById('emailRow').hidden = false;
+  if (!name) document.getElementById('nameRow').hidden = false;
+  if (!email || !name) document.getElementById('ask').hidden = false;
+
+  function show(row, text) { document.getElementById(row).hidden = false; err.textContent = text; err.hidden = false; document.getElementById(row).querySelector('input').focus(); }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var e = cleanEmail(form.elements.email.value), typed = form.elements.name.value, n = cleanName(typed);
+    if (!e) return show('emailRow', 'Please write your full email, with the @ sign.');
+    if (!n) return show('nameRow', typed.indexOf('@') >= 0 ? 'Please write only your first name here, like Mary.' : 'Please write your first name, like Mary.');
+    location.href = '/app/welcome/#name=' + encodeURIComponent(n) + '&email=' + encodeURIComponent(e);
+  });
+})();
+</script>
+</body>
+</html>

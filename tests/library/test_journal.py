@@ -335,6 +335,7 @@ class Journal(BrowserCase):
         self.context.add_init_script(BLOCKED_STORAGE)
         page = self.new_page(now="2026-11-29 08:00")
         page.goto("/app/journal/")
+        page.get_by_label("What is your email?").fill("maria@example.com")
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
         page.get_by_role("link", name="Skip for now").click()

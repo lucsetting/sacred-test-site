@@ -17,7 +17,9 @@ EMAIL = re.compile(r"[A-Za-z0-9._+-]+(?:@|%40|&#64;|&#x40;)[A-Za-z0-9.-]+\.[A-Za
 # antiga. A palavra não fica escrita no repositório, que é público.
 CAPTURED_NAME = "a2a78ada26ac2cbf1e86e768f348ef4c4d23697d6d44d652b81dba6c03cfed5a"
 SITE = "https://thesacredtest.com"
-OUTSIDE_THE_FUNNEL = {"app", "tests", "tools", "docs", ".git"}
+# thank-you: a página de obrigado leva o comprador para a Library de propósito (dono, 30/11/2026); só se chega nela
+# depois de comprar e ela fica fora do Google (test_thank_you_page_stays_out_of_google).
+OUTSIDE_THE_FUNNEL = {"app", "tests", "tools", "docs", ".git", "thank-you"}
 LINK_IN_CODE = re.compile(r"""["'`](?:https?://(?:www\.)?thesacredtest\.com)?/app(?:[/?#][^"'`\s]*)?["'`]""")
 
 
@@ -148,6 +150,14 @@ class Scan(unittest.TestCase):
             if hits:
                 pointing.append(f"{name_of(file)}: {sorted(set(hits))}")
         self.assertEqual(pointing, [])
+
+
+    def test_thank_you_page_stays_out_of_google(self):
+        text = (ROOT / "thank-you" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<meta name="robots" content="noindex, nofollow">', text)
+        linking = [f.relative_to(ROOT).as_posix() for f in ROOT.rglob("*.html")
+                   if f.parts[len(ROOT.parts)] not in OUTSIDE_THE_FUNNEL and "/thank-you" in f.read_text(encoding="utf-8", errors="replace")]
+        self.assertEqual(linking, [], "nenhuma página do funil aponta para a página de obrigado")
 
 
 if __name__ == "__main__":

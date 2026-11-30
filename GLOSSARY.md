@@ -24,6 +24,10 @@ _Avoid_: clube, Manifestation Club, comunidade
 O lugar onde o comprador abre tudo o que recebeu, em `/app`.
 _Avoid_: entregável, área de membros, app, My Blessings Library antigo
 
+**Página de obrigado**:
+Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Um botão abre a Library já com o e-mail e o primeiro nome dele, sem passar pelas caixas da entrada.
+_Avoid_: thank you page, página de sucesso, login
+
 **Script**:
 A oração do Time To Flourish escrita com o primeiro nome do comprador (Divine Manifestation Script).
 _Avoid_: oração, roteiro

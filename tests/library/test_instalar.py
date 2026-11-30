@@ -104,6 +104,7 @@ class Instalar(BrowserCase):
                 page = self.new_page(now="2026-11-29 09:00")
                 page.goto("/app/?from=link")
                 expect(page.get_by_text("Step 1 of 2")).to_be_visible()
+                page.get_by_label("What is your email?").fill("maria@example.com")
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
 
@@ -128,6 +129,7 @@ class Instalar(BrowserCase):
         # "First, open this page in your browser": o navegador do celular ainda não sabe o nome
         page = self.new_page(now="2026-11-29 09:00")
         page.goto(STEPS + "?next=" + quote("/app/?from=link", safe=""))
+        page.get_by_label("What is your email?").fill("maria@example.com")
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
 
@@ -333,6 +335,7 @@ class Instalada(BrowserCase):
 
         icon = self.icon_page()
         icon.goto("/app/")
+        icon.get_by_label("What is your email?").fill("maria@example.com")
         icon.get_by_label("What is your first name?").fill("Maria")
         icon.get_by_role("button", name="Open my library").click()
 

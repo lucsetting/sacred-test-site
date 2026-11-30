@@ -70,8 +70,15 @@
     return false;
   }
 
+  // Um e-mail nunca vale como nome: quem digitou o e-mail na caixa do nome ganha a pergunta de novo.
   function cleanName(value) {
-    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+    var name = String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+    return name.indexOf('@') < 0 ? name : '';
+  }
+
+  function cleanEmail(value) {
+    var email = String(value == null ? '' : value).trim().toLowerCase();
+    return /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,24}$/.test(email) && email.length <= 120 ? email : '';
   }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -103,6 +110,15 @@
         Library.fill();
       }
       return name;
+    },
+
+    email: function () { return cleanEmail(Library.get('email', '')); },
+
+    // Grava o e-mail e devolve o que gravou, ou '' (sem gravar) quando não é um e-mail.
+    setEmail: function (value) {
+      var email = cleanEmail(value);
+      if (email) Library.set('email', email);
+      return email;
     },
 
     // Data local de hoje, AAAA-MM-DD, calculada a cada chamada.

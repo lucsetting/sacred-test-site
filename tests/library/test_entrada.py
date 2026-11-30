@@ -17,6 +17,8 @@ class Entrada(BrowserCase):
         page = self.new_page(now="2026-11-29 09:00")
         page.goto("/app/")
 
+        page.get_by_label("What is your email?").fill("maria@example.com")
+
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
         skip_install(page)
@@ -56,6 +58,8 @@ class Entrada(BrowserCase):
                 self.new_device()
                 page = self.new_page()
                 page.goto(address + "?from=link")
+
+                page.get_by_label("What is your email?").fill("maria@example.com")
 
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
@@ -106,6 +110,8 @@ class Entrada(BrowserCase):
                 page = self.new_page()
                 page.goto("/app/welcome/?next=" + quote(target, safe=""))
 
+                page.get_by_label("What is your email?").fill("maria@example.com")
+
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
                 skip_install(page)
@@ -116,6 +122,8 @@ class Entrada(BrowserCase):
         page = self.new_page()
         page.goto("/app/")
         typed = '<img src=x onerror="document.title=1"><b>Ana</b>'
+
+        page.get_by_label("What is your email?").fill("maria@example.com")
 
         page.get_by_label("What is your first name?").fill(typed)
         page.get_by_role("button", name="Open my library").click()
@@ -129,6 +137,7 @@ class Entrada(BrowserCase):
     def test_empty_name_does_not_pass_and_spaces_are_trimmed(self):
         page = self.new_page()
         page.goto("/app/")
+        page.get_by_label("What is your email?").fill("maria@example.com")
         field = page.get_by_label("What is your first name?")
         enter = page.get_by_role("button", name="Open my library")
 
@@ -160,6 +169,8 @@ class Entrada(BrowserCase):
         self.context.add_init_script(BLOCKED_STORAGE)
         page = self.new_page()
         page.goto("/app/")
+
+        page.get_by_label("What is your email?").fill("maria@example.com")
 
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
@@ -213,6 +224,8 @@ class Entrada(BrowserCase):
         )
         page.goto("/app/")
 
+        page.get_by_label("What is your email?").fill("maria@example.com")
+
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
         skip_install(page)
@@ -231,9 +244,110 @@ class Entrada(BrowserCase):
                 )
                 page.goto("/app/")
 
+                page.get_by_label("What is your email?").fill("maria@example.com")
+
                 page.get_by_label("What is your first name?").fill("Maria")
                 page.get_by_role("button", name="Open my library").click()
                 skip_install(page)
                 expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
                 page.goto("/app/")
                 expect(page.get_by_role("heading", level=1)).to_contain_text(", Maria.")
+
+
+class EmailENome(BrowserCase):
+    """Entrada com e-mail e primeiro nome; o Script nunca sai com o e-mail no lugar do nome."""
+
+    def test_welcome_asks_email_and_first_name_and_keeps_both(self):
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/app/")
+        page.get_by_label("What is your email?").fill("  Mary@Example.com ")
+        page.get_by_label("What is your first name?").fill("Mary")
+        page.get_by_role("button", name="Open my library").click()
+        skip_install(page)
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
+
+    def test_an_email_in_the_name_box_is_refused(self):
+        page = self.new_page()
+        page.goto("/app/")
+        page.get_by_label("What is your email?").fill("mary@example.com")
+        page.get_by_label("What is your first name?").fill("mary@example.com")
+        page.get_by_role("button", name="Open my library").click()
+
+        expect(page.get_by_role("alert")).to_contain_text("only your first name")
+        expect(page).to_have_url(re.compile(r"/app/welcome/"))
+        self.assertEqual(page.evaluate("() => Library.name()"), "")
+
+    def test_missing_or_wrong_email_does_not_pass(self):
+        page = self.new_page()
+        page.goto("/app/")
+        page.get_by_label("What is your first name?").fill("Mary")
+        for wrong in ("", "mary", "mary@", "mary@gmail"):
+            page.get_by_label("What is your email?").fill(wrong)
+            page.get_by_role("button", name="Open my library").click()
+            expect(page.get_by_role("alert")).to_contain_text("write your full email")
+            expect(page).to_have_url(re.compile(r"/app/welcome/"))
+
+    def test_a_buyer_who_had_typed_the_email_as_name_is_asked_again(self):
+        page = self.new_page()
+        page.goto("/app/welcome/")
+        page.evaluate("() => Library.set('name', 'mary@example.com')")
+        page.goto("/app/")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
+        expect(page.get_by_label("What is your first name?")).to_have_value("")
+
+    def test_thank_you_link_enters_without_the_boxes(self):
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/app/welcome/#name=Mary&email=mary%40example.com")
+        skip_install(page)
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
+        self.assertNotIn("mary", page.url)
+
+    def test_thank_you_link_with_an_email_as_name_stops_at_the_boxes(self):
+        page = self.new_page()
+        page.goto("/app/welcome/#name=mary%40example.com&email=mary%40example.com")
+        expect(page.get_by_role("alert")).to_contain_text("only your first name")
+        expect(page.get_by_label("What is your email?")).to_have_value("mary@example.com")
+
+
+class PaginaDeObrigado(BrowserCase):
+    """thesacredtest.com/thank-you/: depois da compra, um botão que abre a Library já com o nome."""
+
+    def test_buyer_from_the_quiz_opens_the_library_with_one_tap(self):
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/thank-you/")
+        page.evaluate("() => { localStorage.setItem('flourish_name', 'Mary'); localStorage.setItem('flourish_email', 'mary@example.com'); }")
+        page.goto("/thank-you/")
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Thank you, Mary!")
+        expect(page.get_by_label("Your email")).to_be_hidden()
+        expect(page.get_by_label("Your first name")).to_be_hidden()
+        page.get_by_role("button", name="Open My Library").click()
+        skip_install(page)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+
+    def test_checkout_full_name_in_the_link_becomes_the_first_name(self):
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/thank-you/?name=Mary%20Smith&email=MARY%40example.com")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Thank you, Mary!")
+        page.get_by_role("button", name="Open My Library").click()
+        skip_install(page)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
+
+    def test_unknown_buyer_fills_the_two_boxes_and_the_name_box_refuses_an_email(self):
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/thank-you/")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Thank you!")
+        page.get_by_label("Your email").fill("mary@example.com")
+        page.get_by_label("Your first name").fill("mary@example.com")
+        page.get_by_role("button", name="Open My Library").click()
+        expect(page.get_by_role("alert")).to_contain_text("only your first name")
+
+        page.get_by_label("Your first name").fill("Mary")
+        page.get_by_role("button", name="Open My Library").click()
+        skip_install(page)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")

@@ -566,6 +566,7 @@ class Ajuda(BrowserCase):
         page.emulate_media(reduced_motion="reduce")
         page.add_init_script(PHONE)
         page.goto("/app/refund/")
+        page.get_by_label("What is your email?").fill("maria@example.com")
         page.get_by_label("What is your first name?").fill("Maria")
         page.get_by_role("button", name="Open my library").click()
         page.get_by_role("link", name="Skip for now").click()
