@@ -65,6 +65,7 @@
     mark('seal', !!journey.sealDate(), journey.sealDate() ? 'See my Seal' : lit + ' of 7 mornings prayed');
     mark('row', journey.sevenInARow(), journey.sevenInARow() ? 'You prayed seven mornings without missing one.' : 'Pray seven mornings without missing one.');
 
+    write('promises', Library.promises.revealed() + ' of ' + Library.promises.total + ' promises');
     var written = Library.journal.days();
     write('journal', written === 1 ? '1 day written' : written + ' days written');
     write('reminder', Library.reminder.hour() === null ? 'Not set yet' : 'Every day at ' + Library.reminder.label());

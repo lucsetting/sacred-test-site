@@ -269,6 +269,7 @@ class Journey(BrowserCase):
             ("^The 7 Mornings", SCRIPT),
             ("^Faith & Abundance Blueprint", "/app/journey/blueprint/"),
             ("^My morning reminder", "/app/reminder/"),
+            ("^My album of promises", "/app/promises/"),
             ("^The Key to Prosperity", "/app/unlock/key-to-prosperity/"),
             ("^The Circle", "/app/unlock/manifestation-club/"),
             ("^‹ My library", "/app/"),
@@ -321,6 +322,27 @@ class Journey(BrowserCase):
         expect(page).to_have_url(re.compile(r"/app/journey/$"))
         expect(reminder).to_contain_text("Every day at 6:00 AM")
         expect(page.get_by_text("Not set yet")).to_be_hidden()
+
+    def test_journey_counts_the_promises_revealed_and_the_album_leads_back(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        album = page.get_by_role("link", name=re.compile("^My album of promises"))
+        expect(album).to_contain_text("0 of 40 promises")
+
+        self.pray(page, days_from("2026-11-01", 3))
+        page.goto(JOURNEY)
+        expect(album).to_contain_text("3 of 40 promises")
+        album.click()
+        expect(page).to_have_url(re.compile(r"/app/promises/$"))
+        expect(page.get_by_role("heading", level=1)).to_have_text("My Album of Promises")
+        page.get_by_role("link", name="‹ My journey").click()
+        expect(page).to_have_url(re.compile(r"/app/journey/$"))
+
+        # o álbum tem 40: depois disso as Mornings continuam e o número para
+        self.pray(page, days_from("2026-11-04", 38))
+        page.goto(JOURNEY)
+        expect(page.get_by_text("41 mornings prayed")).to_be_visible()
+        expect(album).to_contain_text("40 of 40 promises")
 
     def test_journey_counts_the_days_written_in_the_journal(self):
         page = self.named_page("Maria", now="2026-11-01 07:00")
