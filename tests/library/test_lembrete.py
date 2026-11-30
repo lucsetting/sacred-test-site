@@ -210,17 +210,17 @@ class Lembrete(BrowserCase):
     def test_chosen_time_is_there_on_the_next_visit(self):
         page = self.named_page("Maria", now="2026-11-29 09:00")
         page.goto("/app/reminder/")
-        expect(page.get_by_text("Your reminder is set")).to_be_hidden()
+        expect(page.get_by_text("Your reminder: every day")).to_be_hidden()
 
         page.get_by_label("At what time?").select_option(label="9:00 PM")
         self.add_to_calendar(page)
-        expect(page.get_by_text("Your reminder is set for every day at 9:00 PM.")).to_be_visible()
+        expect(page.get_by_text("Your reminder: every day at 9:00 PM.")).to_be_visible()
         page.close()
 
         page = self.new_page()
         page.goto("/app/reminder/")
         expect(page.get_by_label("At what time?").locator("option:checked")).to_have_text("9:00 PM")
-        expect(page.get_by_text("Your reminder is set for every day at 9:00 PM.")).to_be_visible()
+        expect(page.get_by_text("Your reminder: every day at 9:00 PM.")).to_be_visible()
         self.assertEqual(self.event_from(page).value("DTSTART"), "20261129T210000")
 
     def test_a_new_time_only_counts_after_it_goes_to_the_calendar(self):
@@ -233,7 +233,7 @@ class Lembrete(BrowserCase):
         page = self.new_page()
         page.goto("/app/reminder/")
         expect(page.get_by_label("At what time?").locator("option:checked")).to_have_text("7:00 AM")
-        expect(page.get_by_text("Your reminder is set for every day at 7:00 AM.")).to_be_visible()
+        expect(page.get_by_text("Your reminder: every day at 7:00 AM.")).to_be_visible()
 
     def test_another_page_can_read_the_reminder_time(self):
         """O que a Journey usa: carrega /app/assets/reminder.js e lê Library.reminder."""
