@@ -25,4 +25,6 @@
     event.preventDefault();
     if (Library.setName(field.value)) showForm(false);
   });
+
+  document.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
 })();

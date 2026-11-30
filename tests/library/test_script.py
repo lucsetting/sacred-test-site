@@ -91,3 +91,24 @@ class Script(BrowserCase):
         expect(page.get_by_role("heading", level=1)).to_have_text("written for Maria")
         page.get_by_role("button", name="Change it").click()
         expect(field).to_have_value("Maria")
+
+    def test_print_opens_the_browser_print_with_a_readable_script(self):
+        self.context.add_init_script("window.print = () => { window.printCalls = (window.printCalls || 0) + 1; };")
+        page = self.named_page("Maria")
+        page.goto(SCRIPT)
+
+        page.get_by_role("button", name="Print or save as PDF").click()
+        self.assertEqual(page.evaluate("() => window.printCalls"), 1)
+
+        # no papel: o Script inteiro com o nome, preto no branco, sem botões
+        page.emulate_media(media="print")
+        expect(page.get_by_role("heading", level=1)).to_have_text("written for Maria")
+        expect(page.get_by_text("I, Maria, thank You for the breath of this morning")).to_be_visible()
+        expect(page.get_by_role("heading", name="Your 7-Minute Ritual")).to_be_visible()
+        for button in ("Print or save as PDF", "Change it", "Amen. I prayed today.", "Back to Time To Flourish"):
+            expect(page.get_by_text(button)).to_be_hidden()
+        line = page.get_by_text("Father in heaven, on this new day I come before You.")
+        self.assertEqual(line.evaluate("el => getComputedStyle(el).color"), "rgb(0, 0, 0)")
+        self.assertEqual(
+            page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"), "rgb(255, 255, 255)"
+        )
