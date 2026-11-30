@@ -240,6 +240,9 @@ class ThirtyDayPath(BrowserCase):
         page.get_by_label("Already further along?").select_option("Day 12")
         page.get_by_role("button", name="Start here").click()
         self.assertEqual(page.evaluate(counted), [11, 30])
+        # escolher um dia que já passou não desmarca nada
+        page.evaluate("() => Library.blueprint.startAt(3)")
+        self.assertEqual(page.evaluate(counted), [11, 30])
         page.close()
 
         page = self.new_page(now="2026-12-10 08:00")
