@@ -7,6 +7,16 @@ from support import BrowserCase
 
 SCRIPT = "/app/p/time-to-flourish/script/"
 
+# O som da Library é WebAudio: conta as notas que o aparelho começou a tocar.
+COUNT_NOTES = """(() => {
+  if (!window.OscillatorNode) return;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    window.notesPlayed = (window.notesPlayed || 0) + 1;
+    return start.apply(this, args);
+  };
+})();"""
+
 
 class Script(BrowserCase):
     def test_cover_opens_time_to_flourish_which_leads_to_the_script(self):
@@ -112,3 +122,30 @@ class Script(BrowserCase):
         self.assertEqual(
             page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor"), "rgb(255, 255, 255)"
         )
+
+    def test_amen_registers_todays_morning_with_celebration_and_sound(self):
+        self.context.add_init_script(COUNT_NOTES)
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        expect(page.get_by_role("dialog")).to_be_hidden()
+        self.assertIsNone(page.evaluate("() => window.notesPlayed"))
+
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+
+        celebration = page.get_by_role("dialog", name="Amen, Maria.")
+        expect(celebration.get_by_role("heading", name="Amen, Maria.")).to_be_visible()
+        expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_role("img", name="1 / 7")).to_be_visible()
+        expect(celebration.get_by_text("“You came. That is all I asked of you today.”")).to_be_visible()
+        picture = celebration.locator("figure img")
+        self.assertGreater(picture.evaluate("img => img.decode().then(() => img.naturalWidth)"), 0)
+        self.assertGreater(page.evaluate("() => window.notesPlayed"), 0)
+
+        celebration.get_by_role("link", name="Back to my library").click()
+        expect(page).to_have_url(re.compile(r"/app/$"))
+
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+        expect(page.get_by_text("Your candle is lit. Come back tomorrow morning.")).to_be_visible()
+        expect(page.get_by_role("button", name="Amen. I prayed today.")).to_be_hidden()
+        expect(page.get_by_role("dialog")).to_be_hidden()
