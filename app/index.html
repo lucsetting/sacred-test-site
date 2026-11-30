@@ -26,8 +26,11 @@
       </div>
     </header>
     <section class="overflow-hidden rounded-[1.5rem] border border-gold/40 bg-[#0e1430]">
-      <!-- LIBRARY:banner (sem ticket): as imagens do topo (jesus-*.webp) e o vídeo não vieram na captura -->
-      <div class="px-5 pb-5 pt-4">
+      <div class="relative aspect-[768/480] w-full bg-[#141a3a]">
+        <img alt="" width="768" height="480" class="banner-in h-full w-full object-cover" data-banner/>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0e1430] to-transparent"></div>
+      </div>
+      <div class="px-5 pb-5 pt-1">
         <h1 class="font-serif text-[1.8rem] leading-tight text-white"><span data-greeting>Welcome</span>, <span data-name></span>.</h1>
         <p class="mt-1 text-lg text-gold-strong" data-greeting-line>Everything you received is here, in one place.</p>
       </div>
