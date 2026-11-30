@@ -32,3 +32,37 @@ class Journal(BrowserCase):
         expect(page.get_by_label(SENTENCE)).to_have_value("I open my hands to receive")
         expect(page.get_by_label(STEP)).to_have_value("calling my sister")
         expect(page.get_by_label(EVENING)).to_have_value("a stranger held the door")
+
+    def test_next_day_starts_empty_and_past_days_list_newest_first(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        past = page.locator("section", has=page.get_by_role("heading", name="My past days"))
+        expect(past.get_by_text("Your first lines will appear here.")).to_be_visible()
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        expect(past.get_by_text("Your first lines will appear here.")).to_be_visible()
+
+        self.set_clock("2026-11-30 08:00")
+        page.goto("/app/journal/")
+        expect(page.get_by_text("Monday, November 30")).to_be_visible()
+        for label in (THANKFUL, SENTENCE, STEP, EVENING):
+            expect(page.get_by_label(label)).to_have_value("")
+        expect(past.get_by_text("Your first lines will appear here.")).to_be_hidden()
+        days = past.get_by_role("listitem")
+        expect(days).to_have_count(1)
+        expect(days.first).to_contain_text("Sunday, November 29")
+        expect(days.first).to_contain_text("my daughter's call")
+        expect(days.first).to_contain_text("a stranger held the door")
+        expect(days.first).not_to_contain_text(SENTENCE)
+
+        page.get_by_label(STEP).fill("forgiving my brother")
+        self.save(page)
+        self.set_clock("2026-12-02 21:00")
+        page.goto("/app/journal/")
+        expect(days).to_have_count(2)
+        expect(days.nth(0)).to_contain_text("Monday, November 30")
+        expect(days.nth(0)).to_contain_text("forgiving my brother")
+        expect(days.nth(1)).to_contain_text("Sunday, November 29")

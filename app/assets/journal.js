@@ -40,6 +40,20 @@
       journal[today] = entry;
       Library.set('journal', journal);
       return threeLines(entry) && !hadThree ? 'step' : 'saved';
+    },
+
+    // Os dias escritos que não são hoje, do mais recente ao mais antigo:
+    // [{ date: 'AAAA-MM-DD', thankful, sentence, step, evening }].
+    past: function () {
+      var journal = all();
+      var today = Library.today();
+      return Object.keys(journal).filter(function (date) {
+        return date !== today;
+      }).sort().reverse().map(function (date) {
+        var day = lines(journal[date]);
+        day.date = date;
+        return day;
+      });
     }
   };
 })();

@@ -16,20 +16,49 @@
     button.className = state === 'step' ? quietClass : saveClass;
   }
 
-  document.querySelector('[data-today]').textContent = new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric'
-  });
+  // "Sunday, November 29"; o ano só aparece quando não é o ano corrente.
+  function dayName(date) {
+    var format = { weekday: 'long', month: 'long', day: 'numeric' };
+    if (date.getFullYear() !== new Date().getFullYear()) format.year = 'numeric';
+    return date.toLocaleDateString('en-US', format);
+  }
+
+  function add(parent, tag, className, text) {
+    var el = parent.appendChild(document.createElement(tag));
+    el.className = className;
+    el.textContent = text;
+    return el;
+  }
+
+  document.querySelector('[data-today]').textContent = dayName(new Date());
 
   var entry = Library.journal.entry();
-  Object.keys(entry).forEach(function (field) {
+  var fields = Object.keys(entry);
+  fields.forEach(function (field) {
     form.elements[field].value = entry[field];
   });
+
+  var past = Library.journal.past();
+  var list = document.querySelector('[data-past]');
+  past.forEach(function (day) {
+    var ymd = day.date.split('-');
+    var item = add(list, 'li', 'card px-5 py-4', '');
+    add(item, 'p', 'font-serif text-xl text-gold-strong', dayName(new Date(ymd[0], ymd[1] - 1, ymd[2])));
+    fields.forEach(function (field) {
+      if (!day[field]) return;
+      add(item, 'p', 'mt-3 text-base text-faint', form.elements[field].labels[0].textContent);
+      add(item, 'p', 'whitespace-pre-wrap break-words text-lg leading-relaxed text-ink', day[field]);
+    });
+  });
+  list.hidden = !past.length;
+  document.querySelector('[data-past-reread]').hidden = !past.length;
+  document.querySelector('[data-past-empty]').hidden = !!past.length;
 
   form.addEventListener('input', function () { show('idle'); });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     var written = {};
-    Object.keys(entry).forEach(function (field) {
+    fields.forEach(function (field) {
       written[field] = form.elements[field].value;
     });
     show(Library.journal.save(written));
