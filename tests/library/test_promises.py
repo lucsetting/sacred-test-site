@@ -1,12 +1,14 @@
 """Promises: uma por Morning, reveladas no Amen e guardadas no álbum de 40 (ticket 5).
 
 A conferência das 40 com a Bíblia King James precisa do texto integral dela, que
-não fica no repositório. Baixe o eBook 10 do Project Gutenberg (texto puro, UTF-8:
-https://www.gutenberg.org/cache/epub/10/pg10.txt ou, num espelho, .../1/10/10-0.txt)
-para uma pasta de fora e rode:
+não fica no repositório. Baixe para uma pasta de fora o arquivo `10-0.txt` do
+eBook 10 do Project Gutenberg (texto puro, UTF-8), que fica na pasta `1/10/` de
+qualquer espelho, por exemplo https://mirrors.xmission.com/gutenberg/1/10/10-0.txt,
+e rode:
 
     KJV_TEXT=/caminho/10-0.txt python3 tests/library/run.py --only promises
 
+O arquivo conferido em 30/11/2026 tem 4.436.268 bytes e SHA-256 0f1a83cb…3fda986.
 Sem KJV_TEXT esse teste é pulado e fica valendo o selo CONFERRED, que só fecha com
 a lista exatamente como foi conferida.
 """
