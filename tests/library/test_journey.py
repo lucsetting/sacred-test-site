@@ -258,7 +258,10 @@ class Journey(BrowserCase):
         # o presente surpresa dos 30 dias não volta
         expect(page.get_by_text("surprise gift")).to_have_count(0)
 
-        links = page.locator("main a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
+        # todo atalho da página, fora o e-mail de suporte do rodapé
+        links = page.locator("main a:not([data-support])").evaluate_all(
+            "links => links.map(link => link.getAttribute('href'))"
+        )
         self.assertIn(SCRIPT, links)
         self.assertIn("/app/journal/", links)
         for href in links:
