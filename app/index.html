@@ -26,8 +26,12 @@
       </div>
     </header>
     <section class="overflow-hidden rounded-[1.5rem] border border-gold/40 bg-[#0e1430]">
-      <!-- LIBRARY:banner (sem ticket): as imagens do topo (jesus-*.webp) e o vídeo não vieram na captura -->
-      <div class="px-5 pb-5 pt-4">
+      <div class="relative aspect-[768/480] w-full bg-[#141a3a]">
+        <img alt="" width="768" height="480" class="banner-in h-full w-full object-cover" data-banner/>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0e1430] to-transparent"></div>
+        <button type="button" class="absolute bottom-3 right-3 inline-flex min-h-[2.75rem] items-center gap-2 rounded-full border border-gold/70 bg-[#070a1a]/80 px-4 text-base font-semibold text-gold-strong" data-banner-hear><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-2 h-5 w-5" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.364 18.364a9 9 0 0 0 0-12.728"></path></svg> Tap to hear</button>
+      </div>
+      <div class="px-5 pb-5 pt-1">
         <h1 class="font-serif text-[1.8rem] leading-tight text-white"><span data-greeting>Welcome</span>, <span data-name></span>.</h1>
         <p class="mt-1 text-lg text-gold-strong" data-greeting-line>Everything you received is here, in one place.</p>
       </div>
@@ -40,7 +44,9 @@
       <ol class="border-t border-gold/25">
         <!-- LIBRARY:today-step-script (ticket 3): passo 1, "Pray my Script" -->
         <!-- (linha fixa entre os passos 1 e 2: não mexa, ela evita conflito na junção) -->
-        <!-- LIBRARY:today-step-journal (ticket 6): passo 2, "Write my three lines" -->
+        <li class="border-t border-white/5 first:border-t-0"><a class="flex min-h-[3.25rem] items-center gap-3 px-5 py-2.5" href="/app/journal/" data-journal-step><span class="step-dot">2</span><span class="flex-1 text-lg leading-tight text-ink">Write my three lines</span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right h-5 w-5 shrink-0 text-gold" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></li>
+        <script src="/app/assets/journal.js"></script>
+        <script src="/app/journal/today-step.js"></script>
       </ol>
       <!-- LIBRARY:journey-link (ticket 4): link "My journey" -->
     </section>
