@@ -1004,7 +1004,7 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
   }
 
   
-  const LAYOUT = new URLSearchParams(location.search).get('layout') === 'enxuto' ? 'enxuto' : 'carta';   // padrão = montagem antiga (newsmethod1); ?layout=enxuto = cartões
+  const LAYOUT = new URLSearchParams(location.search).get('layout') === 'carta' ? 'carta' : 'enxuto';   // padrão = cartões, como a newsmethod1 está hoje (30/11/2026); ?layout=carta = carta longa antiga
   if(LAYOUT === 'enxuto'){
     ['portals','letter','letter2','winners','cleanInfo','warningBox','chooseLead','chooseHead','sameNote']
       .forEach(id => { const e = $(id); if(e) e.style.display = 'none'; });
