@@ -35,6 +35,13 @@ class Journal(BrowserCase):
         expect(page.get_by_label(STEP)).to_have_value("calling my sister")
         expect(page.get_by_label(EVENING)).to_have_value("a stranger held the door")
 
+        page.get_by_label(STEP).fill("visiting my sister")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        page.reload()
+        expect(page.get_by_label(STEP)).to_have_value("visiting my sister")
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+
     def test_next_day_starts_empty_and_past_days_list_newest_first(self):
         page = self.named_page("Maria", now="2026-11-29 08:00")
         page.goto("/app/journal/")
@@ -199,3 +206,17 @@ class Journal(BrowserCase):
         self.save(page)
         expect(page.get_by_text("Saved.")).to_be_visible()
         self.assertEqual(page.evaluate("() => window.notes"), played)
+
+    def test_journal_left_open_overnight_turns_to_the_new_day(self):
+        page = self.named_page("Maria", now="2026-11-29 21:00")
+        page.goto("/app/journal/")
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+
+        self.set_clock("2026-11-30 07:00")
+        # o comprador volta ao celular com o Journal ainda aberto
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+
+        expect(page.get_by_text("Monday, November 30")).to_be_visible()
+        expect(page.get_by_label(EVENING)).to_have_value("")
+        expect(page.get_by_role("listitem")).to_contain_text("a stranger held the door")

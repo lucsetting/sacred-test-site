@@ -82,6 +82,15 @@
   document.querySelector('[data-past-reread]').hidden = !past.length;
   document.querySelector('[data-past-empty]').hidden = !!past.length;
 
+  // Journal deixado aberto de um dia para o outro: ao voltar, abre no dia novo,
+  // para as linhas de ontem não serem gravadas de novo como as de hoje.
+  var shown = Library.today();
+  function turnDay() {
+    if (!document.hidden && Library.today() !== shown) location.reload();
+  }
+  document.addEventListener('visibilitychange', turnDay);
+  window.addEventListener('pageshow', turnDay);
+
   form.addEventListener('input', function () { show('idle'); });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
