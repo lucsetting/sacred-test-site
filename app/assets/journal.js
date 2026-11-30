@@ -1,0 +1,45 @@
+/* Journal: as linhas que o comprador escreve, uma entrada por data local.
+   Carregue depois do library.js. Usado pela página do Journal, pelo cartão
+   "Today" da página inicial e pela Journey. */
+(function () {
+  'use strict';
+
+  var FIELDS = ['thankful', 'sentence', 'step', 'evening'];
+
+  function all() {
+    var saved = Library.get('journal', {});
+    return saved && typeof saved === 'object' ? saved : {};
+  }
+
+  function lines(source) {
+    var entry = {};
+    FIELDS.forEach(function (field) {
+      entry[field] = String((source && source[field]) || '').trim();
+    });
+    return entry;
+  }
+
+  function threeLines(entry) {
+    return !!(entry.thankful && entry.sentence && entry.step);
+  }
+
+  Library.journal = {
+    // A entrada de uma data (sem argumento, hoje), sempre com os quatro campos.
+    entry: function (date) {
+      return lines(all()[date || Library.today()]);
+    },
+
+    // Grava a entrada de hoje. Devolve 'empty' (nada escrito, nada gravado),
+    // 'step' (as três linhas da manhã ficaram completas agora) ou 'saved'.
+    save: function (written) {
+      var entry = lines(written);
+      if (!FIELDS.some(function (field) { return entry[field]; })) return 'empty';
+      var journal = all();
+      var today = Library.today();
+      var hadThree = threeLines(lines(journal[today]));
+      journal[today] = entry;
+      Library.set('journal', journal);
+      return threeLines(entry) && !hadThree ? 'step' : 'saved';
+    }
+  };
+})();
