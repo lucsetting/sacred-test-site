@@ -67,3 +67,56 @@ class Banner(BrowserCase):
                 self.set_clock(f"2026-11-30 {hour}")
                 page.goto("/app/")
                 self.assert_top_is(page, moment)
+
+    def test_tap_to_hear_plays_the_video_once_with_sound_and_the_picture_comes_back(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/")  # a primeira visita, que mostra "Welcome"
+        asked = []
+        page.on("request", lambda request: asked.append((request.method, request.url)))
+        page.goto("/app/")
+        top = top_of(page)
+        video = top.locator("video")
+        hear = top.get_by_role("button", name="Tap to hear")
+
+        # Antes do toque a página abre leve: nada do vídeo.
+        expect(hear).to_be_visible()
+        expect(video).to_have_count(0)
+        self.assertEqual([url for _, url in asked if url.endswith(".mp4")], [])
+
+        # O navegador de teste é mudo (o ajudante cala o vídeo no play). Esta escuta
+        # entra depois dele e anota como a página pediu o vídeo: com som ou sem.
+        page.evaluate(
+            """() => {
+              const play = HTMLMediaElement.prototype.play;
+              HTMLMediaElement.prototype.play = function () {
+                window.askedWithSound = !this.muted && this.volume > 0;
+                return play.call(this);
+              };
+            }"""
+        )
+        hear.click()
+
+        expect(video).to_have_attribute("src", "/app/assets/video/jesus-morning.mp4")
+        expect(video).to_have_js_property("paused", False)
+        expect(hear).to_be_hidden()
+        self.assertIs(page.evaluate("() => window.askedWithSound"), True)
+        page.wait_for_function("() => { const v = document.querySelector('video'); return v && v.currentTime > 1; }")
+
+        # Acabou (uns 5 segundos): o vídeo sai, a imagem e o botão voltam.
+        expect(video).to_have_count(0, timeout=20_000)
+        self.assert_top_is(page, "morning")
+        expect(hear).to_be_visible()
+        self.assertEqual([method for method, _ in asked if method != "GET"], [], "nenhum aviso ao servidor")
+
+    def test_when_the_video_fails_the_button_goes_away_and_the_picture_stays(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.route("**/*.mp4", lambda route: route.abort())
+        page.goto("/app/")
+        top = top_of(page)
+        hear = top.get_by_role("button", name="Tap to hear")
+
+        hear.click()
+
+        expect(top.locator("video")).to_have_count(0)
+        expect(hear).to_be_hidden()
+        self.assert_top_is(page, "welcome")

@@ -15,7 +15,26 @@
   Library.set('seen', true);
   var greeting = greetings[moment];
 
-  document.querySelector('[data-banner]').src = '/app/assets/art/jesus-' + moment + '.webp';
+  var picture = document.querySelector('[data-banner]');
+  var hear = document.querySelector('[data-banner-hear]');
+  picture.src = '/app/assets/art/jesus-' + moment + '.webp';
+
+  // O vídeo só é buscado quando a pessoa toca: toca uma vez, com som, e a imagem
+  // volta. Se não der para tocar, o botão some de vez.
+  hear.addEventListener('click', function () {
+    var video = document.createElement('video');
+    function failed() { video.remove(); }
+    video.src = '/app/assets/video/jesus-' + moment + '.mp4';
+    video.poster = picture.src;
+    video.playsInline = true;
+    video.className = 'absolute inset-0 h-full w-full object-cover';
+    video.onended = function () { video.remove(); hear.hidden = false; };
+    video.onerror = failed;
+    hear.hidden = true;
+    picture.after(video);
+    video.play().catch(failed);
+  });
+
   document.querySelector('[data-greeting]').textContent = greeting[0];
   document.querySelector('[data-greeting-line]').textContent = greeting[1];
   document.querySelector('[data-today]').textContent = now.toLocaleDateString('en-US', {
