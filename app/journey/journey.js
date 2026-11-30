@@ -55,6 +55,9 @@
 
     mark('seal', !!journey.sealDate(), journey.sealDate() ? 'See my Seal' : lit + ' of 7 mornings prayed');
     mark('row', journey.sevenInARow(), journey.sevenInARow() ? 'You prayed seven mornings without missing one.' : 'Pray seven mornings without missing one.');
+
+    var written = Library.journal.days();
+    write('journal', written === 1 ? '1 day written' : written + ' days written');
   }
 
   render();

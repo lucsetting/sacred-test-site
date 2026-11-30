@@ -247,6 +247,112 @@ class Journey(BrowserCase):
         for control in (save, page.get_by_role("button", name="Print"), page.get_by_role("link", name="‹ My journey")):
             expect(control).to_be_hidden()
 
+    def test_journey_shortcuts_lead_only_to_pages_that_exist(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        journal = page.get_by_role("link", name="My journal")
+        expect(journal).to_contain_text("0 days written")
+        # o presente surpresa dos 30 dias não volta
+        expect(page.get_by_text("surprise gift")).to_have_count(0)
+
+        links = page.locator("main a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
+        self.assertIn(SCRIPT, links)
+        self.assertIn("/app/journal/", links)
+        for href in links:
+            self.assertTrue(href.startswith("/app/") and href.endswith("/"), href)
+            self.assertEqual(page.request.get(href).status, 200, href)
+
+        for name, address in (
+            ("^The 7 Mornings", SCRIPT),
+            ("^The Key to Prosperity", "/app/unlock/key-to-prosperity/"),
+            ("^The Circle", "/app/unlock/manifestation-club/"),
+            ("^‹ My library", "/app/"),
+        ):
+            page.goto(JOURNEY)
+            page.get_by_role("link", name=re.compile(name)).click()
+            expect(page).to_have_url(re.compile(re.escape(address) + "$"))
+
+    def test_journey_counts_the_days_written_in_the_journal(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        for day, written in (("2026-11-01", "1 day written"), ("2026-11-03", "2 days written")):
+            self.set_clock(f"{day} 20:00")
+            page.goto("/app/journal/")
+            page.get_by_label("Where did I see God's hand today?").fill("In a phone call.")
+            page.get_by_role("button", name="Save my journal").click()
+            expect(page.get_by_text("Saved.")).to_be_visible()
+
+            page.goto(JOURNEY)
+            journal = page.get_by_role("link", name="My journal")
+            expect(journal).to_contain_text(written)
+        journal.click()
+        expect(page).to_have_url(re.compile(r"/app/journal/$"))
+
+    def test_closing_and_reopening_keeps_the_journey_and_the_seal(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        self.pray(page, days_from("2026-11-01", 7))
+        page.close()
+
+        page = self.new_page()
+        page.goto(JOURNEY)
+        expect(page.get_by_text("7 mornings prayed · 7 in a row")).to_be_visible()
+        expect(page.get_by_text("Season of Faithfulness", exact=True)).to_be_visible()
+        expect(page.get_by_text("You prayed seven mornings without missing one.")).to_be_visible()
+        page.goto(SEAL)
+        expect(page.get_by_role("img", name=re.compile("^Seal of the 7 Mornings. Maria prayed"))).to_be_visible()
+
+    def test_journey_left_open_follows_the_days(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        self.pray(page, days_from("2026-11-01", 3))
+        page.goto(JOURNEY)
+        expect(page.get_by_text("3 mornings prayed · 3 in a row")).to_be_visible()
+
+        # a Library instalada fica aberta; dois dias depois o comprador volta a ela sem recarregar
+        self.set_clock("2026-11-05 07:00")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(page.get_by_text("3 mornings prayed", exact=True)).to_be_visible()
+        expect(page.get_by_text("Best: 3 in a row")).to_be_visible()
+
+    def test_journey_interface_the_other_pages_rely_on(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        state = """() => [Library.journey.season(), Library.journey.plant(), Library.journey.streak(),
+            Library.journey.best(), Library.journey.sevenInARow(), Library.journey.sealDate()]"""
+        sowing = {"index": 0, "name": "Sowing", "from": 0, "next": {"name": "Faithfulness", "from": 7}, "left": 7}
+        self.assertEqual(page.evaluate(state), [sowing, 0, 0, 0, False, None])
+
+        self.pray(page, days_from("2026-11-01", 7))
+        faithfulness = {
+            "index": 1,
+            "name": "Faithfulness",
+            "from": 7,
+            "next": {"name": "Flourishing", "from": 21},
+            "left": 14,
+        }
+        self.assertEqual(page.evaluate(state), [faithfulness, 3, 7, 7, True, "2026-11-07"])
+
+        # dois dias depois: a sequência acabou; a maior, a marca e a data do Seal ficam
+        self.set_clock("2026-11-09 07:00")
+        self.assertEqual(page.evaluate(state), [faithfulness, 3, 0, 7, True, "2026-11-07"])
+
+        # estação e planta de um total qualquer de Mornings
+        self.assertEqual(
+            page.evaluate("() => [0, 6, 7, 20, 21, 29, 30, 365].map(total => Library.journey.season(total).name)"),
+            ["Sowing", "Sowing", "Faithfulness", "Faithfulness", "Flourishing", "Flourishing", "Harvest", "Harvest"],
+        )
+        self.assertEqual(
+            page.evaluate("() => Library.journey.season(30)"),
+            {"index": 3, "name": "Harvest", "from": 30, "next": None, "left": 0},
+        )
+        self.assertEqual(
+            page.evaluate("() => [0, 1, 2, 3, 6, 7, 20, 21, 29, 30, 365].map(total => Library.journey.plant(total))"),
+            [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+        )
+        self.assertEqual(
+            page.evaluate("() => Library.journey.plantSvg(2, { size: 72 }).getAttribute('width')"), "72"
+        )
+
 
 # O som da Library é WebAudio: conta as notas que o aparelho começou a tocar.
 COUNT_NOTES = """(() => {
