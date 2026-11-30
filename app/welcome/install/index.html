@@ -51,6 +51,11 @@
         <button type="button" class="btn-gold mt-3 w-full text-lg"><svg viewBox="0 0 24 24" fill="currentColor" class="h-6 w-6" aria-hidden="true"><path fill-rule="evenodd" d="M2 18.5a10 10 0 0 1 20 0zM7.6 12.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm8.8 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"></path><path d="M6.9 10.4 4.9 6.9M17.1 10.4l2-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>Add to my home screen</button>
         <p class="mt-3 text-base text-faint">If nothing happens, follow the steps below.</p>
       </div>
+      <div class="card border-gold/60 px-4 py-4 text-base" data-steps="iphone">
+        <p class="font-semibold text-gold-strong">On iPhone, do this now</p>
+        <p class="mt-1 text-ink">Then always open your library from the gold book. Safari may clear what a website keeps on your phone after some days without a visit.</p>
+        <p class="mt-2 text-ink" data-browser-progress hidden>What you already marked here in the browser (your mornings and your journal) may not appear in the gold book. If so, continue from the gold book from now on.</p>
+      </div>
       <ol class="space-y-4" data-steps="iphone">
         <li class="card px-4 py-5">
           <div class="mb-4 flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold text-lg font-bold text-[#1b1403]">1</span>
@@ -123,6 +128,8 @@
       <p>The library is already on your phone. Look for the gold book on your home screen.</p>
       <a class="btn-gold w-full text-lg" data-next>Open my library</a>
     </div>
+    <script src="/app/assets/mornings.js"></script>
+    <script src="/app/assets/journal.js"></script>
     <script src="/app/welcome/install/install.js"></script>
     <p class="mt-10 text-base text-faint">Need help? Write to <a class="underline" data-support></a></p>
   </main>

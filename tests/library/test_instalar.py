@@ -34,6 +34,10 @@ OFFER_INSTALL = """() => {
 IN_ANOTHER_APP = "First, open this page in your browser"
 NOT_SAFARI = "On iPhone this only works in Safari"
 COMPUTER = "You are on a computer"
+IN_THE_BROWSER = (
+    "What you already marked here in the browser (your mornings and your journal) may not appear in the gold book."
+    " If so, continue from the gold book from now on."
+)
 # quem abre a página (navegador que se apresenta assim) -> (aviso que aparece, aba já escolhida)
 OTHER_BROWSERS = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
@@ -195,6 +199,44 @@ class Instalar(BrowserCase):
                     else:
                         expect(page.get_by_text(hint)).to_be_hidden()
                 expect(page.get_by_role("tab", name=tab)).to_have_attribute("aria-selected", "true")
+
+    def test_iphone_steps_say_to_install_now_and_always_open_from_the_gold_book(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(STEPS)
+        page.get_by_role("tab", name="iPhone").click()
+        note = page.get_by_text("Then always open your library from the gold book.")
+        expect(page.get_by_text("On iPhone, do this now", exact=True)).to_be_visible()
+        expect(note).to_have_text(
+            "Then always open your library from the gold book."
+            " Safari may clear what a website keeps on your phone after some days without a visit."
+        )
+        # quem ainda não marcou nada no navegador não tem o que perder
+        expect(page.get_by_text(IN_THE_BROWSER)).to_be_hidden()
+
+        page.get_by_role("tab", name="Android").click()
+        expect(note).to_be_hidden()
+        expect(page.get_by_text("On iPhone, do this now", exact=True)).to_be_hidden()
+
+    def test_iphone_steps_tell_who_already_has_progress_that_the_icon_may_start_without_it(self):
+        for progress in ("a Morning", "a Journal line"):
+            with self.subTest(progress):
+                self.new_device()
+                page = self.named_page("Maria", now="2026-11-29 07:30")
+                if progress == "a Morning":
+                    page.goto("/app/p/time-to-flourish/script/")
+                    page.get_by_role("button", name="Amen. I prayed today.").click()
+                else:
+                    page.goto("/app/journal/")
+                    page.get_by_label("Where did I see God's hand today?").fill("a stranger held the door")
+                    page.get_by_role("button", name="Save my journal").click()
+                    expect(page.get_by_text("Saved.")).to_be_visible()
+
+                page.goto(STEPS)
+                page.get_by_role("tab", name="iPhone").click()
+                expect(page.get_by_text(IN_THE_BROWSER)).to_be_visible()
+                page.get_by_role("tab", name="Android").click()
+                expect(page.get_by_text(IN_THE_BROWSER)).to_be_hidden()
+
 
 # Como cada celular diz à página que ela foi aberta pelo ícone da tela inicial.
 FROM_ICON = {

@@ -46,6 +46,10 @@
   });
   show(android ? 'android' : 'iphone');
 
+  // No iPhone o ícone costuma guardar os dados separado do Safari: quem já rezou
+  // ou escreveu no navegador fica sabendo que o ícone pode começar sem isso.
+  document.querySelector('[data-browser-progress]').hidden = !(Library.mornings.total() || Library.journal.days());
+
   // O que fazer antes, quando esta não é a tela de onde dá para instalar.
   function hint(name, on) { document.querySelector('[data-hint="' + name + '"]').hidden = !on; }
   hint('inapp', inApp);
