@@ -84,6 +84,14 @@ class BrowserCase(unittest.TestCase):
     def setUp(self):
         if self.profile is None:
             self.skipTest("teste de navegador: rode por tests/library/run.py")
+        self.context = None
+        self.new_device()
+        self.addCleanup(lambda: self.context.close())
+
+    def new_device(self):
+        """Troca o aparelho do teste por um novo, com o armazenamento limpo."""
+        if self.context:
+            self.context.close()
         browser = _browser(self.profile)
         device = _env["playwright"].devices[PROFILES[self.profile][1]]
         self.context = browser.new_context(
@@ -91,7 +99,6 @@ class BrowserCase(unittest.TestCase):
         )
         self.context.set_default_timeout(10_000)
         self.context.add_init_script(MUTE)
-        self.addCleanup(self.context.close)
 
     def set_clock(self, when):
         """Fixa a data e a hora do aparelho, ex.: "2026-11-29 09:00" (hora de TIMEZONE).

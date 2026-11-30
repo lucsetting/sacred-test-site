@@ -1,9 +1,10 @@
 """Entrar na Library pelo link e dizer o primeiro nome (ticket 2)."""
 import re
+from urllib.parse import quote
 
 from playwright.sync_api import expect
 
-from support import BrowserCase
+from support import SUPPORT_EMAIL, BrowserCase, base_url, library_pages
 
 
 class Entrada(BrowserCase):
@@ -17,3 +18,143 @@ class Entrada(BrowserCase):
         expect(page).to_have_url(re.compile(r"/app/$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         expect(page.get_by_text("Sunday, November 29")).to_be_visible()
+
+    def test_next_visit_on_the_same_phone_goes_straight_in(self):
+        self.named_page("Maria", now="2026-11-29 09:00").close()
+
+        page = self.new_page()
+        page.goto("/app/")
+
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
+        expect(page).to_have_url(re.compile(r"/app/$"))
+        expect(page.get_by_label("What is your first name?")).to_have_count(0)
+
+    def test_greeting_follows_the_hour_after_the_first_visit(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
+
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Good morning, Maria.")
+        expect(page.get_by_text("Begin the day with your Script.")).to_be_visible()
+
+        self.set_clock("2026-11-29 20:30")
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Good evening, Maria.")
+
+    def test_direct_link_to_any_page_asks_the_name_and_comes_back(self):
+        for address in library_pages():
+            if address == "/app/welcome/":
+                continue
+            with self.subTest(address):
+                self.new_device()
+                page = self.new_page()
+                page.goto(address + "?from=link")
+
+                page.get_by_label("What is your first name?").fill("Maria")
+                page.get_by_role("button", name="Open my library").click()
+
+                expect(page).to_have_url(re.compile(re.escape(address + "?from=link") + "$"))
+                expect(page.get_by_label("What is your first name?")).to_have_count(0)
+
+    def test_library_shows_the_cover_and_support_and_nothing_about_an_account(self):
+        page = self.named_page("Maria")
+        page.goto("/app/")
+
+        cover = page.get_by_alt_text("Time To Flourish")
+        expect(cover).to_be_visible()
+        self.assertGreater(cover.evaluate("img => img.decode().then(() => img.naturalWidth)"), 0)
+        support = page.get_by_role("link", name=SUPPORT_EMAIL)
+        expect(support).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
+        for gone in ("Signed in as", "password", "Sign out", "Prayer Wall", "Circle Room", "surprise gift"):
+            expect(page.get_by_text(gone)).to_have_count(0)
+
+    def test_every_shortcut_on_every_page_opens_something(self):
+        page = self.named_page("Maria")
+        for address in library_pages():
+            with self.subTest(address):
+                page.goto(address)
+                targets = page.evaluate(
+                    "() => [...document.querySelectorAll('a[href], img[src], link[href], script[src]')]"
+                    ".map(el => el.href || el.src).filter(url => url.startsWith(location.origin))"
+                )
+                for target in sorted(set(targets)):
+                    self.assertEqual(page.request.get(target).status, 200, target)
+
+    def test_welcome_only_sends_the_buyer_back_into_the_library(self):
+        outside = (
+            "https://example.com/",
+            "//example.com/app/",
+            "/thrive/",
+            "/app/../thrive/",
+            "/app//example.com",
+            "/app/\\example.com",
+            "javascript:alert(1)",
+            "/app/welcome/",
+        )
+        for target in outside:
+            with self.subTest(target):
+                self.new_device()
+                page = self.new_page()
+                page.goto("/app/welcome/?next=" + quote(target, safe=""))
+
+                page.get_by_label("What is your first name?").fill("Maria")
+                page.get_by_role("button", name="Open my library").click()
+
+                expect(page).to_have_url(base_url() + "/app/")
+
+    def test_name_is_written_as_plain_text(self):
+        page = self.new_page()
+        page.goto("/app/")
+        typed = '<img src=x onerror="document.title=1"><b>Ana</b>'
+
+        page.get_by_label("What is your first name?").fill(typed)
+        page.get_by_role("button", name="Open my library").click()
+
+        heading = page.get_by_role("heading", level=1)
+        expect(heading).to_contain_text(typed[:40])
+        self.assertEqual(heading.locator("img, b").count(), 0)
+        self.assertEqual(page.title(), "My Blessings Library")
+
+    def test_empty_name_does_not_pass_and_spaces_are_trimmed(self):
+        page = self.new_page()
+        page.goto("/app/")
+        field = page.get_by_label("What is your first name?")
+        enter = page.get_by_role("button", name="Open my library")
+
+        for blank in ("", "   "):
+            field.fill(blank)
+            enter.click()
+            expect(page).to_have_url(re.compile(r"/app/welcome/"))
+
+        field.fill("  Mary   Ann  ")
+        enter.click()
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary Ann.")
+
+    def test_copied_fonts_really_load(self):
+        page = self.named_page("Maria")
+        page.goto("/app/")
+        page.evaluate("() => document.fonts.ready")
+
+        loaded = page.evaluate(
+            "() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/\"/g, ''))"
+        )
+        self.assertIn("Playfair Display", loaded)
+        self.assertIn("Inter", loaded)
+        family = "el => getComputedStyle(el).fontFamily"
+        self.assertRegex(page.get_by_role("heading", level=1).evaluate(family), r'^"?Playfair Display')
+        self.assertRegex(page.locator("body").evaluate(family), r'^"?Inter')
+
+    def test_library_works_when_the_browser_blocks_storage(self):
+        self.context.add_init_script(
+            "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });"
+        )
+        page = self.new_page()
+        page.goto("/app/")
+
+        page.get_by_label("What is your first name?").fill("Maria")
+        page.get_by_role("button", name="Open my library").click()
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
+        page.goto("/app/")
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
