@@ -207,3 +207,153 @@ class Journey(BrowserCase):
         # as velas param na sétima
         expect(page.get_by_role("img", name="7 / 7")).to_be_visible()
         expect(page.get_by_text("7 of 7 candles")).to_be_visible()
+
+    def test_the_seal_can_be_saved_as_a_picture_and_printed(self):
+        self.context.add_init_script("window.print = () => { window.printCalls = (window.printCalls || 0) + 1; };")
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        self.pray(page, days_from("2026-11-01", 7))
+        page.goto(SEAL)
+        save = page.get_by_role("button", name="Save as a picture")
+        expect(save).to_be_enabled()
+
+        # no celular, guardar abre a folha de compartilhar com a imagem do Seal
+        page.evaluate(
+            """() => {
+                navigator.canShare = data => !!(data && data.files);
+                navigator.share = data => {
+                    window.shared = data.files.map(file => [file.name, file.type, file.size]);
+                    return Promise.resolve();
+                };
+            }"""
+        )
+        save.click()
+        page.wait_for_function("() => window.shared")
+        name, kind, size = page.evaluate("() => window.shared[0]")
+        self.assertEqual((name, kind), ("seal-7-mornings.png", "image/png"))
+        self.assertGreater(size, 20_000)
+
+        # sem a folha de compartilhar, o aparelho baixa o arquivo
+        page.evaluate("() => { navigator.canShare = undefined; }")
+        with page.expect_download() as download:
+            save.click()
+        self.assertEqual(download.value.suggested_filename, "seal-7-mornings.png")
+
+        page.get_by_role("button", name="Print").click()
+        self.assertEqual(page.evaluate("() => window.printCalls"), 1)
+        # no papel: só o Seal, sem botões nem o caminho de volta
+        page.emulate_media(media="print")
+        expect(page.get_by_role("img", name=re.compile("^Seal of the 7 Mornings. Maria prayed"))).to_be_visible()
+        for control in (save, page.get_by_role("button", name="Print"), page.get_by_role("link", name="‹ My journey")):
+            expect(control).to_be_hidden()
+
+
+# O som da Library é WebAudio: conta as notas que o aparelho começou a tocar.
+COUNT_NOTES = """(() => {
+  if (!window.OscillatorNode) return;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    window.notesPlayed = (window.notesPlayed || 0) + 1;
+    return start.apply(this, args);
+  };
+})();"""
+
+
+class AmenCelebration(BrowserCase):
+    """A parte da Journey na celebração do Amen, na página do Script."""
+
+    def amen(self, page, day):
+        """Reza o Script no dia (AAAA-MM-DD), às 7h, e devolve a celebração aberta."""
+        self.set_clock(f"{day} 07:00")
+        page.goto(SCRIPT)
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+        return page.get_by_role("dialog", name="Amen, Maria.")
+
+    def write_three_lines(self, page):
+        page.goto("/app/journal/")
+        page.get_by_label("Today I am thankful for…").fill("This morning.")
+        page.get_by_label("The sentence that touched me most is…").fill("I belong to God.")
+        page.get_by_label("My small step of faith today will be…").fill("Call my sister.")
+        page.get_by_role("button", name="Save my journal").click()
+        expect(page.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
+
+    def test_celebration_tells_the_row_and_shows_the_plant_when_it_grows(self):
+        page = self.named_page("Maria")
+
+        celebration = self.amen(page, "2026-11-01")
+        expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_text("Your seed is in the ground.")).to_be_visible()
+        expect(celebration.get_by_text("in a row")).to_be_hidden()
+        expect(celebration.get_by_text("You completed your 7 Mornings.")).to_be_hidden()
+        expect(celebration.get_by_role("link", name="See my Seal")).to_be_hidden()
+
+        # segunda manhã seguida: a sequência aparece; a planta não mudou
+        celebration = self.amen(page, "2026-11-02")
+        expect(celebration.get_by_text("2 mornings in a row")).to_be_visible()
+        expect(celebration.get_by_text("Your seed")).to_be_hidden()
+
+        celebration = self.amen(page, "2026-11-03")
+        expect(celebration.get_by_text("3 mornings in a row")).to_be_visible()
+        expect(celebration.get_by_text("Your seed has sprouted.")).to_be_visible()
+
+        # um dia perdido: a Morning conta, a sequência recomeça
+        celebration = self.amen(page, "2026-11-05")
+        expect(celebration.get_by_text("Candle 4 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_text("in a row")).to_be_hidden()
+
+    def test_celebration_leads_to_the_journal_until_the_three_lines_are_written(self):
+        page = self.named_page("Maria")
+
+        celebration = self.amen(page, "2026-11-01")
+        celebration.get_by_role("link", name="Write my three lines").click()
+        expect(page).to_have_url(re.compile(r"/app/journal/$"))
+
+        # quem já rezou hoje e ainda não escreveu continua com o atalho na página do Script
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+        again = page.get_by_role("link", name="Write my three lines ›")
+        expect(again).to_be_visible()
+        self.write_three_lines(page)
+        page.goto(SCRIPT)
+        expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+        expect(again).to_be_hidden()
+
+        # no dia seguinte, com as três linhas escritas antes de rezar, a celebração não oferece o Journal
+        self.set_clock("2026-11-02 07:00")
+        self.write_three_lines(page)
+        celebration = self.amen(page, "2026-11-02")
+        expect(celebration.get_by_text("Candle 2 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_role("link", name="Write my three lines")).to_be_hidden()
+        expect(celebration.get_by_role("link", name="Back to my library")).to_be_visible()
+
+    def test_the_seventh_morning_celebrates_the_seal_and_leads_to_it(self):
+        self.context.add_init_script(COUNT_NOTES)
+        page = self.named_page("Maria")
+        for day in days_from("2026-11-01", 6):
+            celebration = self.amen(page, day)
+            expect(celebration).to_be_visible()
+        expect(celebration.get_by_text("Candle 6 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_text("You completed your 7 Mornings.")).to_be_hidden()
+        usual_chime = page.evaluate("() => window.notesPlayed")
+
+        celebration = self.amen(page, "2026-11-07")
+
+        expect(celebration.get_by_text("Candle 7 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_text("7 mornings in a row")).to_be_visible()
+        expect(celebration.get_by_text("You completed your 7 Mornings.")).to_be_visible()
+        expect(celebration.get_by_text("Your first flower has opened.")).to_be_visible()
+        expect(celebration.get_by_role("link", name="Write my three lines")).to_be_hidden()
+        # o Seal tem o seu próprio sino, mais cheio que o de todo dia
+        self.assertGreater(page.evaluate("() => window.notesPlayed"), usual_chime)
+
+        celebration.get_by_role("link", name="See my Seal").click()
+        expect(page).to_have_url(re.compile(r"/app/journey/seal/$"))
+        expect(page.get_by_role("img", name=re.compile("^Seal of the 7 Mornings. Maria prayed"))).to_be_visible()
+
+        # na oitava Morning a celebração volta a ser a de todo dia
+        celebration = self.amen(page, "2026-11-08")
+        expect(celebration.get_by_text("Morning 8", exact=True)).to_be_visible()
+        expect(celebration.get_by_text("8 mornings in a row")).to_be_visible()
+        expect(celebration.get_by_text("You completed your 7 Mornings.")).to_be_hidden()
+        expect(celebration.get_by_role("link", name="See my Seal")).to_be_hidden()
+        expect(celebration.get_by_role("link", name="Write my three lines")).to_be_visible()

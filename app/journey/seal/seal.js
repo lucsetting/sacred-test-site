@@ -166,6 +166,35 @@
     lamps.appendChild(mornings.lamps(Math.min(total, 7), { next: true, size: 32 }));
   }
 
+  // Guardar: no celular abre a folha de compartilhar (salvar nas fotos, mandar a
+  // alguém); onde ela não existe, o aparelho baixa o arquivo.
+  save.addEventListener('click', function () {
+    Library.chime('tap');
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], 'seal-7-mornings.png', { type: 'image/png' });
+      function download() {
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = file.name;
+        link.click();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
+      }
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          // quem fecha a folha de compartilhar desistiu: não baixa nada
+          navigator.share({ files: [file] }).catch(function (error) {
+            if (!error || error.name !== 'AbortError') download();
+          });
+          return;
+        }
+      } catch (e) {}
+      download();
+    }, 'image/png');
+  });
+
+  earned.querySelector('[data-seal-print]').addEventListener('click', function () { window.print(); });
+
   render();
   // A página pode ficar aberta de um dia para o outro, ou voltar pelo botão de voltar.
   document.addEventListener('visibilitychange', render);

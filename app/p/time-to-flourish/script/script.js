@@ -30,6 +30,7 @@
 
   // Amen: registra a Morning de hoje. A primeira do dia abre a celebração.
   var mornings = Library.mornings;
+  var journey = Library.journey;
   var amen = document.querySelector('[data-amen]');
   var done = document.querySelector('[data-amen-done]');
   var celebration = document.querySelector('[data-celebration]');
@@ -44,6 +45,8 @@
     'Seven mornings. Well done. Now keep walking with me.'
   ];
   var LINE_AFTER = 'I am with you this morning, and every morning.';
+  // O que a celebração diz quando a planta da Journey muda de desenho.
+  var GREW = ['', 'Your seed is in the ground.', 'Your seed has sprouted.', 'Your first flower has opened.', 'Your tree is growing strong.', 'It is harvest time.'];
 
   done.insertBefore(mornings.lamp({ lit: true, size: 44 }), done.firstChild);
 
@@ -52,27 +55,42 @@
     amen.hidden = prayed;
     done.hidden = !prayed;
     done.querySelector('[data-morning-total]').textContent = mornings.total();
+    done.querySelector('[data-amen-journal]').hidden = Library.journal.stepDone();
   }
 
   function part(name) { return celebration.querySelector('[data-celebration-' + name + ']'); }
 
-  function celebrate(total) {
+  function celebrate(morning) {
+    var total = morning.total;
     var lit = Math.min(total, 7);
+    var streak = journey.streak();
+    var plant = journey.plant(total);
+    var sealed = journey.sealDate() === morning.date; // a sétima Morning é a de hoje
     celebration.setAttribute('aria-label', 'Amen, ' + Library.name() + '.');
     part('lamp').appendChild(mornings.lamp({ lit: true, fresh: true, size: 104 }));
     part('count').textContent = total <= 7 ? 'Candle ' + total + ' of 7 is lit' : 'Morning ' + total;
+    part('streak').textContent = streak + ' mornings in a row';
+    part('streak').hidden = streak < 2;
     part('lamps').appendChild(mornings.lamps(lit, { fresh: total <= 7 ? lit : 0, size: 36 }));
+    part('seal').hidden = !sealed;
+    if (plant !== journey.plant(total - 1)) {
+      part('plant').insertBefore(journey.plantSvg(plant, { size: 72, fresh: true }), part('plant').firstChild);
+      part('plant').querySelector('p').textContent = GREW[plant];
+      part('plant').hidden = false;
+    }
     part('line').textContent = '“' + (LINES[total - 1] || LINE_AFTER) + '”';
+    part('to-seal').hidden = !sealed;
+    part('to-journal').hidden = sealed || Library.journal.stepDone();
     celebration.hidden = false;
     celebration.focus();
     document.body.style.overflow = 'hidden';
-    Library.chime('amen');
+    Library.chime(sealed ? 'seal' : 'amen');
   }
 
   amen.querySelector('button').addEventListener('click', function () {
     var morning = mornings.pray();
     render();
-    if (morning.isNew) celebrate(morning.total);
+    if (morning.isNew) celebrate(morning);
   });
 
   render();

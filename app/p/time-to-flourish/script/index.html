@@ -18,6 +18,8 @@
 <script src="/app/assets/library.js"></script>
 <script src="/app/assets/mornings.js"></script>
 <script src="/app/assets/chime.js"></script>
+<script src="/app/assets/journal.js"></script>
+<script src="/app/assets/journey.js"></script>
 </head>
 <body class="min-h-dvh">
   <main class="mx-auto max-w-2xl px-5 py-8"><a class="no-print inline-flex min-h-[2.75rem] items-center text-lg text-gold underline" href="/app/p/time-to-flourish/">‹ Time To Flourish</a>
@@ -130,6 +132,7 @@
       <div class="min-w-0">
         <p class="font-serif text-xl text-white">You prayed today. Morning <span data-morning-total></span>.</p>
         <p class="mt-1 text-base text-muted">Your candle is lit. Come back tomorrow morning.</p>
+        <a class="mt-2 inline-flex min-h-[2.75rem] items-center text-lg font-semibold text-gold underline" href="/app/journal/" data-amen-journal hidden>Write my three lines ›</a>
       </div>
     </div>
     <article class="script-doc">
@@ -171,13 +174,16 @@
       <div class="pop" data-celebration-lamp></div>
       <h2 class="rise mt-3 font-serif text-[2.3rem] leading-tight text-white" style="animation-delay:0.35s">Amen, <span data-name></span>.</h2>
       <p class="rise mt-1 text-xl font-semibold text-gold-strong" style="animation-delay:0.55s" data-celebration-count></p>
+      <p class="rise mt-1 text-lg text-muted" style="animation-delay:0.7s" data-celebration-streak hidden></p>
       <div class="rise mt-6 w-full max-w-[20rem]" style="animation-delay:0.8s" data-celebration-lamps></div>
+      <p class="rise mt-6 font-serif text-2xl text-gold-strong" style="animation-delay:1s" data-celebration-seal hidden>You completed your 7 Mornings.</p>
+      <div class="rise mt-6 flex items-center gap-3 rounded-2xl border border-gold/40 bg-white/5 px-4 py-3 text-left" style="animation-delay:1.1s" data-celebration-plant hidden><p class="text-lg text-ink"></p></div>
       <figure class="rise mt-6 flex w-full items-center gap-4 rounded-2xl border border-gold/40 bg-white/5 px-4 py-4 text-left" style="animation-delay:1.25s"><img src="/app/assets/art/jesus-morning.webp" alt="" width="768" height="480" class="h-20 w-20 shrink-0 rounded-full border border-gold/60 object-cover object-[62%_30%]"/>
         <blockquote class="font-serif text-xl leading-snug text-ink" data-celebration-line></blockquote>
       </figure>
       <!-- LIBRARY:celebration-promise (ticket 5): a Promise revelada entra dentro da div abaixo, ouvindo o evento library:morning -->
       <div class="w-full" data-celebration-promise></div>
-      <div class="rise mt-8 flex w-full flex-col gap-3" style="animation-delay:1.7s"><a class="flex min-h-[3.25rem] w-full items-center justify-center rounded-full border border-gold/60 px-5 text-lg font-semibold text-gold-strong" href="/app/">Back to my library</a></div>
+      <div class="rise mt-8 flex w-full flex-col gap-3" style="animation-delay:1.7s"><a class="btn-gold w-full text-lg" href="/app/journey/seal/" data-celebration-to-seal hidden>See my Seal</a><a class="btn-gold w-full text-lg" href="/app/journal/" data-celebration-to-journal hidden>Write my three lines</a><a class="flex min-h-[3.25rem] w-full items-center justify-center rounded-full border border-gold/60 px-5 text-lg font-semibold text-gold-strong" href="/app/">Back to my library</a></div>
     </div>
   </div>
   <script src="/app/p/time-to-flourish/script/script.js"></script>
