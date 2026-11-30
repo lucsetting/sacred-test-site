@@ -1,11 +1,12 @@
 """Instalar a Library no celular (ticket 9)."""
 import json
 import re
-from urllib.parse import quote
+import struct
+from urllib.parse import quote, urljoin, urlsplit
 
 from playwright.sync_api import expect
 
-from support import SUPPORT_EMAIL, BrowserCase, base_url
+from support import SUPPORT_EMAIL, BrowserCase, base_url, library_pages
 
 STEPS = "/app/welcome/install/"
 IPHONE_STEPS = [
@@ -182,3 +183,117 @@ class Instalar(BrowserCase):
                     else:
                         expect(page.get_by_text(hint)).to_be_hidden()
                 expect(page.get_by_role("tab", name=tab)).to_have_attribute("aria-selected", "true")
+
+# Como cada celular diz à página que ela foi aberta pelo ícone da tela inicial.
+FROM_ICON = {
+    "iphone-webkit": "Object.defineProperty(navigator, 'standalone', { get: () => true });",
+    "android-chromium": """(() => {
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = query =>
+        /display-mode:\\s*standalone/.test(query) ? { matches: true, media: query } : matchMedia(query);
+    })();""",
+}
+
+
+def png_size(body):
+    """(largura, altura) de uma imagem PNG; None se não for PNG."""
+    if body[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", body[16:24])
+
+
+class Instalada(BrowserCase):
+    """O que o celular lê para pôr a Library na tela inicial, e o que ela abre a partir do ícone.
+
+    O Playwright não instala de verdade: os testes leem o manifesto como o celular lê
+    e abrem a página no modo de tela que o ícone usa.
+    """
+
+    def manifest(self, page):
+        address = page.locator('link[rel="manifest"]').evaluate("link => link.href")
+        response = page.request.get(address)
+        self.assertEqual(response.status, 200, address)
+        return address, response.json()
+
+    def icon_page(self):
+        """Página aberta pelo ícone da tela inicial.
+
+        O navegador de teste não troca o modo de tela, então ele passa a responder à
+        página o que cada celular responde quando aberto pelo ícone.
+        """
+        page = self.new_page()
+        page.add_init_script(FROM_ICON[self.profile])
+        return page
+
+    def test_manifest_starts_and_stays_inside_the_library(self):
+        page = self.named_page("Maria")
+        address, manifest = self.manifest(page)
+
+        self.assertEqual(urlsplit(address).path, "/app/manifest.webmanifest")
+        self.assertEqual(manifest["start_url"], "/app/")
+        self.assertEqual(manifest["scope"], "/app/")
+        self.assertEqual(manifest["name"], "My Blessings Library")
+        self.assertEqual(manifest["short_name"], "My Blessings")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(
+            sorted((icon["sizes"], icon["purpose"], icon["type"]) for icon in manifest["icons"]),
+            [("192x192", "any", "image/png"), ("512x512", "any", "image/png"), ("512x512", "maskable", "image/png")],
+        )
+        for icon in manifest["icons"]:
+            with self.subTest(icon["src"]):
+                response = page.request.get(urljoin(address, icon["src"]))
+                self.assertEqual(response.status, 200)
+                self.assertEqual("%dx%d" % png_size(response.body()), icon["sizes"])
+
+    def test_every_page_carries_the_manifest_and_the_iphone_home_screen_icon(self):
+        page = self.named_page("Maria")
+        for address in library_pages():
+            with self.subTest(address):
+                page.goto(address)
+                self.assertEqual(urlsplit(self.manifest(page)[0]).path, "/app/manifest.webmanifest")
+                icon = page.locator('link[rel="apple-touch-icon"]').evaluate("link => link.href")
+                response = page.request.get(icon)
+                self.assertEqual(response.status, 200, icon)
+                self.assertEqual(png_size(response.body()), (180, 180))
+                self.assertEqual(
+                    page.locator('meta[name="apple-mobile-web-app-title"]').get_attribute("content"), "My Blessings"
+                )
+
+    def test_installed_library_opens_on_the_library_not_on_the_funnel(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        address, manifest = self.manifest(page)
+        start = urljoin(address, manifest["start_url"])
+        page.close()
+
+        icon = self.icon_page()  # no Android o ícone divide os dados com o navegador
+        icon.goto(start)
+        expect(icon).to_have_url(base_url() + "/app/")
+        expect(icon).to_have_title("My Blessings Library")
+        expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
+        expect(icon.get_by_alt_text("Time To Flourish")).to_be_visible()
+
+    def test_iphone_icon_starts_fresh_asks_the_name_and_goes_straight_in(self):
+        self.named_page("Maria", now="2026-11-29 09:00").close()  # usou no navegador antes de instalar
+        self.new_device()  # no iPhone o ícone guarda os dados separado do Safari
+        self.set_clock("2026-11-29 09:00")
+
+        icon = self.icon_page()
+        icon.goto("/app/")
+        icon.get_by_label("What is your first name?").fill("Maria")
+        icon.get_by_role("button", name="Open my library").click()
+
+        expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
+        expect(icon).to_have_url(base_url() + "/app/")
+
+    def test_from_the_icon_nothing_asks_to_install_again(self):
+        self.named_page("Maria").close()
+        icon = self.icon_page()
+
+        icon.goto(STEPS + "?next=" + quote("/app/?from=reminder", safe=""))
+        expect(icon.get_by_role("heading", level=1)).to_have_text("You're all set")
+        expect(icon.get_by_text("The library is already on your phone.")).to_be_visible()
+        expect(icon.get_by_text("Step 2 of 2")).to_be_hidden()
+        expect(icon.get_by_role("tab")).to_have_count(0)
+        expect(icon.get_by_role("listitem")).to_have_count(0)
+        icon.get_by_role("link", name="Open my library").click()
+        expect(icon).to_have_url(base_url() + "/app/?from=reminder")
