@@ -1,4 +1,5 @@
 """Script com o nome, Amen e a Morning de hoje (ticket 3)."""
+import base64
 import re
 
 from playwright.sync_api import expect
@@ -17,8 +18,28 @@ COUNT_NOTES = """(() => {
   };
 })();"""
 
+# Lê a cor de um ponto de uma foto (x e y de 0 a 1), usando o próprio navegador para abrir a imagem.
+COLOR_AT = """async ([shot, x, y]) => {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + shot;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const point = context.getImageData(Math.floor(image.width * x), Math.floor(image.height * y), 1, 1).data;
+  return [point[0], point[1], point[2]];
+}"""
+
 
 class Script(BrowserCase):
+    def assert_candle_is_lit(self, candle):
+        """O corpo de uma vela acesa é de cera clara; apagada (ou mal desenhada), deixa ver o fundo escuro."""
+        shot = base64.b64encode(candle.screenshot()).decode()
+        wax = candle.page.evaluate(COLOR_AT, [shot, 0.5, 0.67])
+        self.assertGreater(min(wax), 150, f"cor no meio da vela: {wax}")
+
     def test_cover_opens_time_to_flourish_which_leads_to_the_script(self):
         page = self.named_page("Maria")
         page.goto("/app/")
@@ -303,3 +324,18 @@ class Script(BrowserCase):
         back = celebration.get_by_role("link", name="Back to my library").evaluate(top)
         self.assertLess(said, promise.evaluate(top))
         self.assertLess(promise.evaluate(top), back)
+
+    def test_lit_candles_are_drawn_whole_everywhere(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.emulate_media(reduced_motion="reduce")
+        page.goto(SCRIPT)
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+
+        celebration = page.get_by_role("dialog")
+        self.assert_candle_is_lit(celebration.locator("svg").first)
+        self.assert_candle_is_lit(celebration.get_by_role("img", name="1 / 7").locator("svg").first)
+
+        page.goto(SCRIPT)
+        self.assert_candle_is_lit(page.locator(".card", has_text="You prayed today.").locator("svg"))
+        page.goto("/app/")
+        self.assert_candle_is_lit(page.get_by_role("img", name="1 / 7").locator("svg").first)
