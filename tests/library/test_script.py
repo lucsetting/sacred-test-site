@@ -154,6 +154,7 @@ class Script(BrowserCase):
         page.get_by_role("button", name="Amen. I prayed today.").click()
 
         celebration = page.get_by_role("dialog", name="Amen, Maria.")
+        expect(celebration).to_be_focused()
         expect(celebration.get_by_role("heading", name="Amen, Maria.")).to_be_visible()
         expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
         expect(celebration.get_by_role("img", name="1 / 7")).to_be_visible()

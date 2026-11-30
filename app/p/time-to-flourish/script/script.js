@@ -64,6 +64,7 @@
     part('lamps').appendChild(mornings.lamps(lit, { fresh: total <= 7 ? lit : 0, size: 36 }));
     part('line').textContent = '“' + (LINES[total - 1] || LINE_AFTER) + '”';
     celebration.hidden = false;
+    celebration.focus();
     document.body.style.overflow = 'hidden';
     Library.chime('amen');
   }
