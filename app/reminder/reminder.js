@@ -8,6 +8,7 @@
   var link = document.querySelector('[data-reminder-add]');
   var on = document.querySelector('[data-reminder-on]');
   var saved = document.querySelector('[data-reminder-saved]');
+  var time = document.querySelector('[data-reminder-time]');
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -71,14 +72,31 @@
     ].map(fold).join('\r\n');
   }
 
+  // O link do botão e o passo a passo à mão seguem a hora marcada no seletor.
   function refresh() {
-    link.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(calendarFile(Number(select.value)));
+    var hour = Number(select.value);
+    link.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(calendarFile(hour));
+    time.textContent = Library.reminder.label(hour);
   }
 
   // O aviso diz a hora que foi para o calendário, não a que está só marcada no seletor.
   function showSaved() {
     on.hidden = Library.reminder.hour() === null;
     saved.textContent = Library.reminder.label();
+  }
+
+  // O que acontece depois do toque muda com o aparelho: o iPhone abre o
+  // calendário, o Android guarda o arquivo e oferece abrir.
+  var agent = navigator.userAgent;
+  var android = /Android/.test(agent);
+  document.querySelector('[data-reminder-phone="iphone"]').hidden = android;
+  document.querySelector('[data-reminder-phone="android"]').hidden = !android;
+
+  // No iPhone fora do Safari (ícone da tela inicial, navegador de dentro de outro
+  // aplicativo, Chrome) um arquivo montado na página costuma não abrir o
+  // calendário: o passo a passo à mão já vem aberto.
+  if (/iPhone|iPad|iPod/.test(agent) && (navigator.standalone || !/Safari/.test(agent) || /CriOS|FxiOS/.test(agent))) {
+    document.querySelector('[data-reminder-by-hand]').open = true;
   }
 
   if (Library.reminder.hour() !== null) select.value = Library.reminder.hour();

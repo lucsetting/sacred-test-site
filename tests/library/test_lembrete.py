@@ -12,6 +12,16 @@ HOURS = (
 )
 LIBRARY = "https://thesacredtest.com/app/"
 
+# Como cada navegador se apresenta. O iPhone aberto pelo ícone da tela inicial, ou
+# por dentro de outro aplicativo, não traz "Safari" no fim.
+_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+IPHONE_SAFARI = _IPHONE + "Version/18.5 Mobile/15E148 Safari/604.1"
+IPHONE_HOME_SCREEN = _IPHONE + "Mobile/15E148"
+IPHONE_CHROME = _IPHONE + "CriOS/138.0.7204.156 Mobile/15E148 Safari/604.1"
+ANDROID_CHROME = (
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36"
+)
+
 # Anota em window.__asked qualquer pedido de notificação, de service worker ou de push.
 NOTIFICATION_SPY = """(() => {
   window.__asked = [];
@@ -181,6 +191,13 @@ class Lembrete(BrowserCase):
         self.assertTrue(alarm.text("DESCRIPTION"))
         self.assertRegex(alarm.value("TRIGGER"), r"^-?PT0[SM]$")  # toca na hora do evento
 
+    def test_a_name_cut_in_the_middle_of_an_emoji_still_gets_a_valid_file(self):
+        # A Library guarda 40 unidades do nome: aqui a 40ª é só metade do emoji.
+        page = self.named_page("A" * 39 + "😀", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+
+        self.assertIn("A" * 39 + ", your candle", self.event_from(page).text("SUMMARY"))
+
     def test_each_file_is_a_new_event(self):
         page = self.named_page("Maria", now="2026-11-29 09:00")
         page.goto("/app/reminder/")
@@ -247,3 +264,67 @@ class Lembrete(BrowserCase):
         self.assertEqual(page.evaluate("() => window.__asked"), [])
         for gone in ("Turn on my reminder on this phone", "Send me a test now", "allow notifications"):
             expect(page.get_by_text(gone)).to_have_count(0)
+
+    def test_page_says_what_the_reminder_is_and_how_to_stop_it(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+
+        expect(page.get_by_text("This phone will receive")).to_have_count(0)
+        expect(page.get_by_text("goes into your phone's calendar and rings every day at that time")).to_be_visible()
+        expect(page.get_by_text("To stop it, delete the event from your calendar.")).to_be_visible()
+
+    def test_steps_to_set_it_by_hand_follow_the_chosen_time(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        page.get_by_label("At what time?").select_option(label="5:00 AM")
+        by_hand = page.locator("details")
+        expect(by_hand.get_by_text("Open the Calendar app")).to_be_hidden()
+
+        page.get_by_text("My calendar did not open").click()
+
+        expect(by_hand.get_by_text("Open the Calendar app")).to_be_visible()
+        expect(by_hand).to_contain_text("set the time to 5:00 AM")
+        expect(by_hand).to_contain_text("Every Day")
+        expect(by_hand).to_contain_text("At time of event")
+        expect(by_hand).to_contain_text("thesacredtest.com/app")
+
+    def pretend_phone(self, user_agent, home_screen=False):
+        """Aparelho novo que se apresenta com este navegador (e, no iPhone, aberto pelo ícone da tela inicial)."""
+        self.new_device()
+        self.context.add_init_script(
+            "Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => %r });"
+            "Object.defineProperty(Navigator.prototype, 'standalone', { get: () => %s });"
+            % (user_agent, "true" if home_screen else "false")
+        )
+        page = self.named_page("Maria")
+        page.goto("/app/reminder/")
+        return page
+
+    def test_what_happens_next_is_told_for_the_phone_in_hand(self):
+        iphone, android = "Your calendar opens with the reminder ready.", "Your phone saves a small file"
+
+        page = self.pretend_phone(IPHONE_SAFARI)
+        expect(page.get_by_text(iphone)).to_be_visible()
+        expect(page.get_by_text(android)).to_be_hidden()
+
+        page = self.pretend_phone(ANDROID_CHROME)
+        expect(page.get_by_text(android)).to_be_visible()
+        expect(page.get_by_text(iphone)).to_be_hidden()
+
+    def test_by_hand_steps_come_open_where_an_iphone_usually_does_not_open_the_file(self):
+        cases = (
+            ("Safari do iPhone", IPHONE_SAFARI, False, False),
+            ("ícone da tela inicial do iPhone", IPHONE_HOME_SCREEN, True, True),
+            ("navegador de dentro de outro aplicativo", IPHONE_HOME_SCREEN, False, True),
+            ("Chrome do iPhone", IPHONE_CHROME, False, True),
+            ("Chrome do Android", ANDROID_CHROME, False, False),
+        )
+        for label, user_agent, home_screen, comes_open in cases:
+            with self.subTest(label):
+                page = self.pretend_phone(user_agent, home_screen)
+                steps = page.locator("details").get_by_text("Open the Calendar app")
+                if comes_open:
+                    expect(steps).to_be_visible()
+                else:
+                    expect(steps).to_be_hidden()
+                expect(page.get_by_role("link", name="Add my reminder to my calendar")).to_be_visible()
