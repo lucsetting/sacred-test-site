@@ -158,3 +158,23 @@ class Entrada(BrowserCase):
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         page.goto("/app/")
         expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
+
+    def test_what_a_page_saves_is_still_there_after_closing_and_reopening(self):
+        page = self.named_page("Maria")
+        page.evaluate("() => Library.set('example', { lines: ['one', 'two'] })")
+        page.close()
+
+        page = self.new_page()
+        page.goto("/app/")
+        self.assertEqual(page.evaluate("() => Library.get('example')"), {"lines": ["one", "two"]})
+        self.assertEqual(page.evaluate("() => Library.get('never-saved', 'fallback')"), "fallback")
+        self.assertEqual(page.evaluate("() => Library.name()"), "Maria")
+
+    def test_today_is_the_date_on_the_phone(self):
+        page = self.named_page("Maria", now="2026-11-29 23:30")
+        self.assertEqual(page.evaluate("() => Library.today()"), "2026-11-29")
+
+        self.set_clock("2026-11-30 00:05")
+        self.assertEqual(page.evaluate("() => Library.today()"), "2026-11-30")
+        self.set_clock("2027-01-05 06:00")
+        self.assertEqual(page.evaluate("() => Library.today()"), "2027-01-05")
