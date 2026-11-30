@@ -48,10 +48,12 @@
     <!-- LIBRARY:install-button (ticket 9): botão "Install the app on your phone" -->
     <section class="mt-8">
       <h2 class="mb-1 text-base font-semibold uppercase tracking-[0.14em] text-gold">Your library</h2>
+      <p class="mb-3 text-base text-muted">Tap a cover to open it.</p>
       <ul class="grid grid-cols-2 gap-4">
         <li>
-          <!-- LIBRARY:ttf-cover-link (ticket 3): a capa vira link para /app/p/time-to-flourish/, com o botão "Open" e a frase "Tap a cover to open it." -->
+          <a class="block" href="/app/p/time-to-flourish/">
           <img src="/app/assets/art/cover-time-to-flourish.webp" alt="Time To Flourish" width="640" height="800" class="w-full rounded-2xl border border-gold/50 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"/>
+          <span class="btn-gold mt-3 w-full !min-h-[2.9rem] text-base">Open</span></a>
         </li>
       </ul>
     </section>
