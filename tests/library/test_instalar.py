@@ -1,4 +1,5 @@
 """Instalar a Library no celular (ticket 9)."""
+import json
 import re
 from urllib.parse import quote
 
@@ -19,6 +20,30 @@ ANDROID_STEPS = [
     re.compile(r"^\s*3\s*Tap Install \(or Add\)"),
     re.compile(r"^\s*4\s*Find the gold book on your home screen and tap it"),
 ]
+
+# O que o Chrome do Android faz quando o site pode ser instalado: avisa a página e espera ela chamar prompt().
+OFFER_INSTALL = """() => {
+  const offer = new Event('beforeinstallprompt', { cancelable: true });
+  window.installDialogs = 0;
+  offer.prompt = () => { window.installDialogs += 1; return Promise.resolve(); };
+  offer.userChoice = Promise.resolve({ outcome: 'accepted' });
+  window.dispatchEvent(offer);
+}"""
+
+IN_ANOTHER_APP = "First, open this page in your browser"
+NOT_SAFARI = "On iPhone this only works in Safari"
+COMPUTER = "You are on a computer"
+# quem abre a página (navegador que se apresenta assim) -> (aviso que aparece, aba já escolhida)
+OTHER_BROWSERS = {
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
+    "[FBAN/FBIOS;FBAV/470.0.0.40.103;FBDV/iPhone14,5;FBSN/iOS;FBSV/17.5]": (IN_ANOTHER_APP, "iPhone"),
+    "Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/UQ1A.240205.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Version/4.0 Chrome/126.0.6478.134 Mobile Safari/537.36": (IN_ANOTHER_APP, "Android"),
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+    "CriOS/126.0.6478.153 Mobile/15E148 Safari/604.1": (NOT_SAFARI, "iPhone"),
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+    "Version/17.5 Safari/605.1.15": (COMPUTER, "iPhone"),
+}
 
 
 class Instalar(BrowserCase):
@@ -112,3 +137,48 @@ class Instalar(BrowserCase):
                 expect(page.get_by_role("link", name="Skip for now")).to_have_attribute("href", lands)
                 page.get_by_role("link", name="Done, open my library").click()
                 expect(page).to_have_url(base_url() + lands)
+
+    def test_android_installs_in_one_tap_when_the_phone_offers_it(self):
+        page = self.named_page("Maria")
+        page.goto(STEPS)
+        page.get_by_role("tab", name="Android").click()
+        one_tap = page.get_by_role("button", name="Add to my home screen")
+        expect(one_tap).to_be_hidden()
+
+        page.evaluate(OFFER_INSTALL)
+        expect(page.get_by_text("Your phone can do it in one tap:")).to_be_visible()
+        expect(page.get_by_role("listitem").filter(visible=True)).to_have_text(ANDROID_STEPS)
+        page.get_by_role("tab", name="iPhone").click()
+        expect(one_tap).to_be_hidden()
+
+        page.get_by_role("tab", name="Android").click()
+        one_tap.click()
+        self.assertEqual(page.evaluate("() => window.installDialogs"), 1)
+        expect(one_tap).to_be_hidden()
+
+        page.evaluate("() => window.dispatchEvent(new Event('appinstalled'))")
+        expect(page.get_by_role("heading", level=1)).to_have_text("You're all set")
+        expect(page.get_by_text("The library is already on your phone.")).to_be_visible()
+        expect(page.get_by_role("tab")).to_have_count(0)
+
+    def test_page_says_what_to_do_first_outside_the_phones_own_browser(self):
+        page = self.named_page("Maria")
+        page.goto(STEPS)
+        for hint in (IN_ANOTHER_APP, NOT_SAFARI, COMPUTER):
+            expect(page.get_by_text(hint)).to_be_hidden()
+
+        for agent, (shown, tab) in OTHER_BROWSERS.items():
+            with self.subTest(agent):
+                self.new_device()
+                self.context.add_init_script(
+                    "Object.defineProperty(navigator, 'userAgent', { get: () => %s });" % json.dumps(agent)
+                )
+                page = self.named_page("Maria")
+                page.goto(STEPS)
+
+                for hint in (IN_ANOTHER_APP, NOT_SAFARI, COMPUTER):
+                    if hint == shown:
+                        expect(page.get_by_text(hint)).to_be_visible()
+                    else:
+                        expect(page.get_by_text(hint)).to_be_hidden()
+                expect(page.get_by_role("tab", name=tab)).to_have_attribute("aria-selected", "true")
