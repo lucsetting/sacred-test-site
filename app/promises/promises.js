@@ -7,6 +7,8 @@
   var count = document.querySelector('[data-promises-count]');
   var note = document.querySelector('[data-promises-note]');
   var list = document.querySelector('[data-promises-revealed]');
+  var places = document.querySelectorAll('[data-promises-album] > li');
+  var PLACE = 'flex aspect-[4/5] flex-col items-center justify-center rounded-xl border text-base font-semibold ';
 
   function line(className, text) {
     var el = document.createElement('p');
@@ -20,6 +22,7 @@
     count.textContent = revealed + ' of ' + promises.total + ' promises';
     bar.style.width = Math.max(3, Math.round(100 * revealed / promises.total)) + '%';
     note.textContent = !revealed ? 'Your first promise is waiting. Pray your Script and tap Amen.'
+      : revealed === promises.total ? 'Your album is complete.'
       : Library.mornings.prayedToday() ? 'Pray tomorrow morning to reveal the next one.'
       : 'Pray your Script today to reveal the next one.';
 
@@ -34,6 +37,16 @@
       card.appendChild(line('mt-2 text-lg font-semibold text-gold-strong', promise.ref));
       list.appendChild(card);
     }
+
+    // as 40 casas: reveladas em dourado cheio e sem cadeado, a próxima com a borda
+    // dourada, as demais trancadas
+    Array.prototype.forEach.call(places, function (place, i) {
+      var open = i < revealed;
+      place.className = PLACE + (open ? 'border-gold bg-gold text-[#1b1403]'
+        : i === revealed ? 'border-gold/80 bg-gold/10 text-gold-strong'
+        : 'border-line bg-white/5 text-faint');
+      place.querySelector('svg').classList.toggle('hidden', open);
+    });
   }
 
   render();
