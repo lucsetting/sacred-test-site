@@ -282,10 +282,9 @@ class ThirtyDayPath(BrowserCase):
         expect(today.get_by_text("opens tomorrow morning")).to_be_hidden()
 
     def test_top_of_the_path_leads_back_into_the_library(self):
-        # A Journey (ticket 4) ainda não está no ramo: enquanto isso o topo volta
-        # para o Time To Flourish. Quando ela chegar, o topo passa a ser "‹ My journey".
+        # Como na Library antiga: o caminho de 30 dias volta para a Journey.
         page = self.named_page("Maria", now="2026-11-29 08:00")
         page.goto(PATH)
-        page.get_by_role("link", name="‹ Time To Flourish").click()
-        expect(page).to_have_url(re.compile(r"/app/p/time-to-flourish/$"))
-        expect(page.get_by_role("link", name="Read now")).to_be_visible()
+        page.get_by_role("link", name="‹ My journey").click()
+        expect(page).to_have_url(re.compile(r"/app/journey/$"))
+        expect(page.get_by_role("heading", level=1)).to_have_text("My Journey")

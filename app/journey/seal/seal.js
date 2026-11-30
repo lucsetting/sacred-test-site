@@ -161,7 +161,7 @@
     earned.hidden = !date;
     if (date) return showSeal(date);
     var total = mornings.total();
-    waiting.querySelector('[data-seal-prayed]').textContent = total;
+    waiting.querySelector('[data-seal-prayed]').textContent = total + ' of 7 mornings prayed. Keep going: your name will be written on it.';
     lamps.textContent = '';
     lamps.appendChild(mornings.lamps(Math.min(total, 7), { next: true, size: 32 }));
   }

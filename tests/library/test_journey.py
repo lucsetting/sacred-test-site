@@ -57,8 +57,11 @@ class Journey(BrowserCase):
         self.pray(page, ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"])
         page.goto(JOURNEY)
 
-        expect(page.get_by_text("6 mornings prayed")).to_be_visible()
+        expect(page.get_by_text("6 mornings prayed · 6 in a row")).to_be_visible()
         expect(page.get_by_text("Your sprout", exact=True)).to_be_visible()
+        # seis seguidas ainda não são sete
+        expect(page.get_by_text("Pray seven mornings without missing one.")).to_be_visible()
+        expect(page.get_by_text("You prayed seven mornings without missing one.")).to_be_hidden()
         expect(page.get_by_text("1 more morning to the Season of Faithfulness")).to_be_visible()
         expect(mornings.get_by_role("img", name="6 / 7")).to_be_visible()
         expect(mornings).to_contain_text("6 of 7 candles")
@@ -264,6 +267,8 @@ class Journey(BrowserCase):
 
         for name, address in (
             ("^The 7 Mornings", SCRIPT),
+            ("^Faith & Abundance Blueprint", "/app/journey/blueprint/"),
+            ("^My morning reminder", "/app/reminder/"),
             ("^The Key to Prosperity", "/app/unlock/key-to-prosperity/"),
             ("^The Circle", "/app/unlock/manifestation-club/"),
             ("^‹ My library", "/app/"),
@@ -271,6 +276,51 @@ class Journey(BrowserCase):
             page.goto(JOURNEY)
             page.get_by_role("link", name=re.compile(name)).click()
             expect(page).to_have_url(re.compile(re.escape(address) + "$"))
+
+    def test_journey_shows_the_blueprint_days_and_the_path_leads_back(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        blueprint = page.get_by_role("link", name=re.compile("^Faith & Abundance Blueprint"))
+        expect(blueprint).to_contain_text("30 days, one area of your life at a time")
+        expect(blueprint).to_contain_text("0 of 30 days")
+        expect(blueprint).to_contain_text("Begin")
+
+        blueprint.click()
+        expect(page).to_have_url(re.compile(r"/app/journey/blueprint/$"))
+        page.get_by_role("button", name="I completed Day 1").click()
+        expect(page.get_by_text("Day 2 opens tomorrow morning.")).to_be_visible()
+        page.get_by_role("link", name="‹ My journey").click()
+
+        expect(page).to_have_url(re.compile(r"/app/journey/$"))
+        expect(blueprint).to_contain_text("1 of 30 days")
+        expect(blueprint).to_contain_text("Continue")
+
+        # quem já estava no último dia e o completa vê o caminho inteiro feito
+        page.goto("/app/journey/blueprint/")
+        page.get_by_text("Already further along?").click()
+        page.get_by_label("Already further along?").select_option("Day 30")
+        page.get_by_role("button", name="Start here").click()
+        page.get_by_role("button", name="I completed Day 30").click()
+        page.goto(JOURNEY)
+        expect(blueprint).to_contain_text("30 of 30 days")
+        expect(blueprint).to_contain_text("Completed")
+
+    def test_journey_shows_the_reminder_time_and_the_reminder_leads_back(self):
+        page = self.named_page("Maria", now="2026-11-01 07:00")
+        page.goto(JOURNEY)
+        reminder = page.get_by_role("link", name=re.compile("^My morning reminder"))
+        expect(reminder).to_contain_text("Not set yet")
+
+        reminder.click()
+        expect(page).to_have_url(re.compile(r"/app/reminder/$"))
+        page.get_by_label("At what time?").select_option(label="6:00 AM")
+        with page.expect_download():
+            page.get_by_role("link", name="Add it to my calendar").click()
+        page.get_by_role("link", name="‹ My journey").click()
+
+        expect(page).to_have_url(re.compile(r"/app/journey/$"))
+        expect(reminder).to_contain_text("Every day at 6:00 AM")
+        expect(page.get_by_text("Not set yet")).to_be_hidden()
 
     def test_journey_counts_the_days_written_in_the_journal(self):
         page = self.named_page("Maria", now="2026-11-01 07:00")

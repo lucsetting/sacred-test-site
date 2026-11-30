@@ -18,6 +18,9 @@
     place.appendChild(picture);
   }
 
+  // O rótulo de um passo do caminho: por começar, em andamento ou completo.
+  function step(done, all) { return done >= all ? 'Completed' : done ? 'Continue' : 'Begin'; }
+
   // Um cartão de marca (Seal, "Seven in a row"): apagado ou conquistado, com a linha de baixo.
   function mark(name, earned, line) {
     var card = part(name);
@@ -51,13 +54,20 @@
 
     draw('lamps', mornings.lamps(lit, { size: 26 }));
     write('candles', lit + ' of 7 candles');
-    write('go', total >= 7 ? 'Completed' : total ? 'Continue' : 'Begin');
+    write('go', step(total, 7));
+
+    var days = Library.blueprint.done();
+    var path = Library.blueprint.total;
+    write('blueprint-days', days + ' of ' + path + ' days');
+    part('blueprint-bar').style.width = Math.max(3, Math.round(100 * days / path)) + '%';
+    write('blueprint-go', step(days, path));
 
     mark('seal', !!journey.sealDate(), journey.sealDate() ? 'See my Seal' : lit + ' of 7 mornings prayed');
     mark('row', journey.sevenInARow(), journey.sevenInARow() ? 'You prayed seven mornings without missing one.' : 'Pray seven mornings without missing one.');
 
     var written = Library.journal.days();
     write('journal', written === 1 ? '1 day written' : written + ' days written');
+    write('reminder', Library.reminder.hour() === null ? 'Not set yet' : 'Every day at ' + Library.reminder.label());
   }
 
   render();
