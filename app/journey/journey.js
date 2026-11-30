@@ -21,7 +21,6 @@
   // Um cartão de marca (Seal, "Seven in a row"): apagado ou conquistado, com a linha de baixo.
   function mark(name, earned, line) {
     var card = part(name);
-    card.classList.toggle('border-gold/60', earned);
     card.children[0].className = MEDAL + (earned ? 'border-gold bg-gold/15' : 'border-line opacity-50 grayscale');
     card.children[2].textContent = line;
   }
@@ -55,6 +54,7 @@
     write('go', total >= 7 ? 'Completed' : total ? 'Continue' : 'Begin');
 
     mark('seal', !!journey.sealDate(), journey.sealDate() ? 'See my Seal' : lit + ' of 7 mornings prayed');
+    mark('row', journey.sevenInARow(), journey.sevenInARow() ? 'You prayed seven mornings without missing one.' : 'Pray seven mornings without missing one.');
   }
 
   render();
