@@ -16,6 +16,34 @@
     button.className = state === 'step' ? quietClass : saveClass;
   }
 
+  // O sino suave da Library antiga (playChime "tap"): um lá de 880 Hz com três
+  // harmônicos, feito na hora com WebAudio, e uma vibração curta.
+  var audio = null;
+  function chime() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var at = audio.currentTime + 0.03;
+      var bell = audio.createGain();
+      bell.gain.setValueAtTime(0.0001, at);
+      bell.gain.exponentialRampToValueAtTime(0.11, at + 0.015);
+      bell.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+      bell.connect(audio.destination);
+      [[1, 1], [2, 0.32], [2.76, 0.16], [5.4, 0.05]].forEach(function (partial) {
+        var tone = audio.createOscillator();
+        var level = audio.createGain();
+        tone.type = 'sine';
+        tone.frequency.value = 880 * partial[0];
+        level.gain.value = partial[1];
+        tone.connect(level);
+        level.connect(bell);
+        tone.start(at);
+        tone.stop(at + 1.15);
+      });
+    } catch (e) {}
+    try { navigator.vibrate(24); } catch (e) {}
+  }
+
   // "Sunday, November 29"; o ano só aparece quando não é o ano corrente.
   function dayName(date) {
     var format = { weekday: 'long', month: 'long', day: 'numeric' };
@@ -61,6 +89,8 @@
     fields.forEach(function (field) {
       written[field] = form.elements[field].value;
     });
-    show(Library.journal.save(written));
+    var state = Library.journal.save(written);
+    show(state);
+    if (state === 'step') chime();
   });
 })();

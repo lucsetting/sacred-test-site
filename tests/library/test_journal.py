@@ -139,3 +139,63 @@ class Journal(BrowserCase):
         page = self.new_page()
         page.goto("/app/")
         self.assertEqual(page.evaluate(days), 2)
+
+    def test_journal_stays_on_the_phone_and_has_no_prayer_wall_option(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        expect(page.get_by_text("Only you can read what you write here.")).to_be_visible()
+        sent = []
+        page.on("request", lambda request: sent.append(request.url))
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        page.get_by_label(SENTENCE).fill("I open my hands to receive")
+        page.get_by_label(STEP).fill("calling my sister")
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+        expect(page.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
+
+        self.assertEqual(sent, [])
+        expect(page.get_by_role("checkbox")).to_have_count(0)
+        for gone in ("Prayer Wall", "Pray for someone", "Step 3"):
+            expect(page.get_by_text(gone)).to_have_count(0)
+
+    def test_past_lines_are_shown_as_plain_text(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        typed = '<img src=x onerror="document.title=1"><b>grace</b>\nand a second line'
+        page.get_by_label(THANKFUL).fill(typed)
+        self.save(page)
+
+        self.set_clock("2026-11-30 08:00")
+        page.goto("/app/journal/")
+        day = page.get_by_role("listitem")
+        expect(day).to_contain_text('<img src=x onerror="document.title=1"><b>grace</b>')
+        expect(day).to_contain_text("and a second line")
+        self.assertEqual(day.locator("img, b").count(), 0)
+        self.assertEqual(page.title(), "My Journal")
+
+    def test_a_soft_chime_plays_once_when_the_three_lines_are_completed(self):
+        self.context.add_init_script(
+            "window.notes = 0;"
+            "const start = OscillatorNode.prototype.start;"
+            "OscillatorNode.prototype.start = function (...when) { window.notes += 1; return start.apply(this, when); };"
+        )
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        self.assertEqual(page.evaluate("() => window.notes"), 0)
+
+        page.get_by_label(SENTENCE).fill("I open my hands to receive")
+        page.get_by_label(STEP).fill("calling my sister")
+        self.save(page)
+        expect(page.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
+        played = page.evaluate("() => window.notes")
+        self.assertGreater(played, 0)
+
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        self.assertEqual(page.evaluate("() => window.notes"), played)
