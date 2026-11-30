@@ -11,6 +11,7 @@ HOURS = (
     + ["1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM", "7:00 PM", "8:00 PM", "9:00 PM", "10:00 PM"]
 )
 LIBRARY = "https://thesacredtest.com/app/"
+ADD = "Add it to my calendar"  # o botão
 
 # Como cada navegador se apresenta. O iPhone aberto pelo ícone da tela inicial, ou
 # por dentro de outro aplicativo, não traz "Safari" no fim.
@@ -132,7 +133,7 @@ class Lembrete(BrowserCase):
     def add_to_calendar(self, page):
         """Toca no botão e devolve os octetos do arquivo que o aparelho recebeu."""
         with page.expect_download() as download:
-            page.get_by_role("link", name="Add my reminder to my calendar").click()
+            page.get_by_role("link", name=ADD).click()
         self.assertEqual(download.value.suggested_filename, "morning-prayer.ics")
         return Path(download.value.path()).read_bytes()
 
@@ -150,7 +151,7 @@ class Lembrete(BrowserCase):
         time = page.get_by_label("At what time?")
         self.assertEqual(time.locator("option").all_inner_texts(), HOURS)
         expect(time.locator("option:checked")).to_have_text("7:00 AM")
-        expect(page.get_by_role("link", name="Add my reminder to my calendar")).to_be_visible()
+        expect(page.get_by_role("link", name=ADD)).to_be_visible()
 
     def test_button_hands_over_an_event_every_day_at_the_chosen_time_with_the_library_link(self):
         page = self.named_page("Maria", now="2026-11-29 09:00")
@@ -327,4 +328,4 @@ class Lembrete(BrowserCase):
                     expect(steps).to_be_visible()
                 else:
                     expect(steps).to_be_hidden()
-                expect(page.get_by_role("link", name="Add my reminder to my calendar")).to_be_visible()
+                expect(page.get_by_role("link", name=ADD)).to_be_visible()
