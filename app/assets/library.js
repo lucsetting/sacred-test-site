@@ -8,22 +8,66 @@
   var WELCOME = '/app/welcome/';
   var NAME_MAX = 40;
 
-  // Sem armazenamento local (navegador que bloqueia dados do site), o estado
-  // vive em window.name: dura enquanto a aba estiver aberta.
-  function read() {
-    var raw = null;
-    try { raw = window.localStorage.getItem(KEY); } catch (e) {}
-    if (raw === null && window.name.indexOf(KEY) === 0) raw = window.name.slice(KEY.length);
+  // Journal e pedido da Seed de volta: o que o comprador escreve nunca vai para a reserva.
+  var PRIVATE = ['journal', 'refund'];
+
+  // O armazenamento local do aparelho, ou null quando o navegador o recusa
+  // (tocar nele lança erro, ou nem a primeira gravação entra).
+  var store = null;
+  try {
+    store = window.localStorage;
+    if (store.getItem(KEY) === null) {
+      store.setItem(KEY + ':probe', '1');
+      store.removeItem(KEY + ':probe');
+    }
+  } catch (e) {
+    store = null;
+  }
+
+  // Sem armazenamento, o estado vive numa reserva enquanto a aba estiver aberta:
+  // window.name, que o próximo site aberto na aba consegue ler, e por isso as
+  // chaves PRIVATE ficam só na memória desta página. Com armazenamento, a
+  // reserva nunca é lida: outro site pode ter escrito nela antes de mandar o
+  // comprador para cá.
+  var memory = {};
+
+  function parse(raw) {
     try {
       var state = JSON.parse(raw);
-      if (state && typeof state === 'object') return state;
+      if (state && typeof state === 'object' && !Array.isArray(state)) return state;
     } catch (e) {}
     return {};
   }
 
+  function read() {
+    if (store) {
+      try { return parse(store.getItem(KEY)); } catch (e) { return {}; }
+    }
+    var state = window.name.indexOf(KEY) === 0 ? parse(window.name.slice(KEY.length)) : {};
+    PRIVATE.forEach(function (key) {
+      delete state[key];
+      if (Object.prototype.hasOwnProperty.call(memory, key)) state[key] = memory[key];
+    });
+    return state;
+  }
+
+  // Devolve true só quando o aparelho guardou de verdade.
   function write(state) {
-    var raw = JSON.stringify(state);
-    try { window.localStorage.setItem(KEY, raw); } catch (e) { window.name = KEY + raw; }
+    if (store) {
+      try {
+        store.setItem(KEY, JSON.stringify(state));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    var open = {};
+    Object.keys(state).forEach(function (key) {
+      if (PRIVATE.indexOf(key) < 0) open[key] = state[key];
+      else memory[key] = state[key];
+    });
+    window.name = KEY + JSON.stringify(open);
+    return false;
   }
 
   function cleanName(value) {
@@ -40,10 +84,12 @@
       return Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
     },
 
+    // Grava e devolve se o aparelho guardou. false: o valor some ao fechar a
+    // aba (ou a página, para Journal e pedido), e a página avisa o comprador.
     set: function (key, value) {
       var state = read();
       state[key] = value;
-      write(state);
+      return write(state);
     },
 
     name: function () { return cleanName(Library.get('name', '')); },

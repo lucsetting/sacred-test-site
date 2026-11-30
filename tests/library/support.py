@@ -35,6 +35,17 @@ MUTE = """(() => {
   HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
 })();"""
 
+# Navegador que bloqueia os dados do site: tocar no armazenamento local lança erro.
+# Use com self.context.add_init_script(BLOCKED_STORAGE), antes de abrir a página.
+BLOCKED_STORAGE = (
+    "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });"
+)
+
+# Aparelho sem espaço: daqui em diante nenhuma gravação entra. Use com page.evaluate(FULL_STORAGE).
+FULL_STORAGE = (
+    "() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; }"
+)
+
 _env = {"base_url": None, "playwright": None, "browsers": {}}
 
 
