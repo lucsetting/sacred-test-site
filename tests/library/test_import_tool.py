@@ -1,6 +1,7 @@
 """A ferramenta de limpeza: página capturada entra, página limpa sai.
 
-A entrada abaixo é inventada, no formato que o servidor antigo entregava.
+A entrada abaixo é inventada, no formato que o servidor antigo entregava; o
+primeiro nome da conta (NAME) também.
 """
 import re
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 from support import ROOT, SUPPORT_EMAIL
 
 TOOL = ROOT / "tools" / "library-import" / "clean_page.py"
+NAME = "Rosa"
 
 CAPTURED = (
     '<!DOCTYPE html><html data-dpl-id="dpl_x" lang="en" class="inter_3856e6d4-module__cDQ_IW__variable'
@@ -22,8 +24,8 @@ CAPTURED = (
     '<title>My Journal</title><meta name="description" content="Old."/></head>'
     '<body class="min-h-dvh"><div hidden=""><!--$--><!--/$--></div>'
     '<main class="mx-auto max-w-2xl px-5 py-6"><a href="/">Back</a>'
-    '<h1 class="font-serif">Welcome<!-- -->, Forma<!-- -->.</h1>'
-    "<p>Formal words stay. Forma&#x27;s Script.</p>"
+    '<h1 class="font-serif">Welcome<!-- -->, Rosa<!-- -->.</h1>'
+    "<p>Rosary words stay. Rosa&#x27;s Script.</p>"
     '<img src="/icon-192.png" alt=""/><img src="/art/cover-time-to-flourish.webp" alt="Time To Flourish"/>'
     '<a href="/p/time-to-flourish/script">Pray</a><a href="/journal?day=2#top">Journal</a>'
     '<a href="/api/file/time-to-flourish/faith-abundance-blueprint.pdf?dl=1">Save it</a>'
@@ -32,7 +34,7 @@ CAPTURED = (
     '<p>Need help? Write to<!-- --> <a class="underline" href="mailto:' + SUPPORT_EMAIL + '">' + SUPPORT_EMAIL + "</a></p>"
     "</footer></main><!--$--><!--/$-->"
     '<script src="/_next/static/chunks/c.js?dpl=dpl_x" id="_R_" async=""></script>'
-    '<script>self.__next_f.push([1,"Forma buyer@example.com /api/journey"])</script></body></html>'
+    '<script>self.__next_f.push([1,"Rosa buyer@example.com /api/journey"])</script></body></html>'
 )
 
 
@@ -43,8 +45,9 @@ class ImportTool(unittest.TestCase):
             source = Path(folder) / "journal.html"
             source.write_text(CAPTURED, encoding="utf-8")
             done = subprocess.run(
-                [sys.executable, str(TOOL), str(source)], capture_output=True, text=True, check=True
+                [sys.executable, str(TOOL), str(source), "--name", NAME], capture_output=True, text=True, check=True
             )
+            cls.without_name = subprocess.run([sys.executable, str(TOOL), str(source)], capture_output=True, text=True)
         cls.page = done.stdout
         cls.head = cls.page.split("</head>")[0]
         cls.notes = done.stderr
@@ -81,8 +84,13 @@ class ImportTool(unittest.TestCase):
     def test_name_becomes_the_marker(self):
         self.assertIn("Welcome, <span data-name></span>.", self.page)
         self.assertIn("<span data-name></span>&#x27;s Script.", self.page)
-        self.assertIn("Formal words stay.", self.page)
-        self.assertIsNone(re.search(r"\bForma\b", self.page))
+        self.assertIn("Rosary words stay.", self.page)
+        self.assertIsNone(re.search(r"\bRosa\b", self.page))
+
+    def test_the_name_of_the_captured_account_must_be_given(self):
+        self.assertNotEqual(self.without_name.returncode, 0)
+        self.assertEqual(self.without_name.stdout, "")
+        self.assertIn("--name", self.without_name.stderr)
 
     def test_checkout_link_is_removed_and_its_button_stays(self):
         self.assertIn('<a data-checkout class="btn-gold">Buy it</a>', self.page)

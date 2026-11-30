@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Limpa uma página capturada da Library antiga para ela viver em /app.
 
-    python3 tools/library-import/clean_page.py <library-capture/pages/arquivo.html>
-    python3 tools/library-import/clean_page.py <arquivo.html> -o app/journal/index.html
+    python3 tools/library-import/clean_page.py <library-capture/pages/arquivo.html> --name <nome>
+    python3 tools/library-import/clean_page.py <arquivo.html> --name <nome> -o app/journal/index.html
 
 Sai a página limpa (na saída padrão, ou no arquivo de -o) e, na saída de erro,
 a lista do que ficou para ajustar à mão. É um ponto de partida: grave a página
-no repositório, abra no navegador e ajuste. O que a ferramenta faz:
+no repositório, abra no navegador e ajuste. O nome da conta capturada vem por
+--name e não fica escrito aqui: o repositório é público. O que a ferramenta faz:
 
 - tira todo <script>, os preloads, tudo de /_next/ e os comentários do React;
 - escreve o <head> novo da Library (mesmo título, marca de não indexar, a folha
   de estilo e o script compartilhado);
 - leva os links internos para /app/... (rota vira pasta, com barra no fim);
-- troca a palavra inteira "Forma" no texto por <span data-name></span>;
+- troca o primeiro nome da conta usada na captura (--name, palavra inteira) por
+  <span data-name></span>;
 - tira o endereço dos links de compra antigos (a âncora fica, com data-checkout);
 - troca o link do e-mail de suporte por <a data-support></a> e apaga qualquer
   outro e-mail;
@@ -143,9 +145,10 @@ def break_into_lines(tokens):
     return "\n".join(lines) + "\n"
 
 
-def clean_page(raw):
+def clean_page(raw, account_name):
     """Devolve (página limpa, lista do que ficou para ajustar à mão)."""
     notes = set()
+    name = re.compile(r"\b" + re.escape(account_name) + r"\b")
     title = re.search(r"<title>(.*?)</title>", raw, re.S)
     html_class = re.search(r'<html[^>]*\sclass="([^"]*)"', raw)
     body = re.search(r"<body.*?</body>", raw, re.S)
@@ -166,15 +169,15 @@ def clean_page(raw):
         if token.startswith("<"):
             tokens[i] = rewrite_tag(token, notes)
         else:
-            tokens[i] = re.sub(r"\bForma\b", NAME_MARKER, token)
+            tokens[i] = name.sub(NAME_MARKER, token)
     body = break_into_lines(tokens)
 
     foreign = [m for m in EMAIL.findall(body) if m.lower() != SUPPORT_EMAIL]
     if foreign:
         body = EMAIL.sub(lambda m: m.group(0) if m.group(0).lower() == SUPPORT_EMAIL else EMAIL_GONE, body)
         notes.add(f'{len(foreign)} e-mail(s) que não são o do suporte viraram "{EMAIL_GONE}": apague o bloco à mão')
-    if re.search(r"\bForma\b", body):
-        notes.add('a palavra "Forma" sobrou dentro de um atributo: ajuste à mão')
+    if name.search(body):
+        notes.add("o nome da conta sobrou dentro de um atributo: ajuste à mão")
     for leftover in ("/_next/", "/api/", "hotmart"):
         if leftover in body.lower():
             notes.add(f'sobrou "{leftover}" na página: apague à mão')
@@ -189,10 +192,13 @@ def clean_page(raw):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("page", type=Path, help="arquivo de library-capture/pages/")
+    parser.add_argument("--name", required=True, help="o primeiro nome da conta usada na captura, como a página o imprime")
     parser.add_argument("-o", "--output", type=Path, help="grava aqui em vez de imprimir")
     options = parser.parse_args()
+    if not options.name.strip():
+        parser.error("--name não pode vir vazio")
 
-    page, notes = clean_page(options.page.read_text(encoding="utf-8"))
+    page, notes = clean_page(options.page.read_text(encoding="utf-8"), options.name.strip())
     if options.output:
         options.output.parent.mkdir(parents=True, exist_ok=True)
         options.output.write_text(page, encoding="utf-8")

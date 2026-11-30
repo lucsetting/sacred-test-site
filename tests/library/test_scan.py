@@ -2,6 +2,7 @@
 
 Não usa navegador. As mensagens de falha dizem o arquivo, nunca o e-mail achado.
 """
+import hashlib
 import json
 import re
 import unittest
@@ -12,6 +13,9 @@ from support import APP, ROOT, SUPPORT_EMAIL
 
 OLD_LIBRARY = ("hotmart", "myblessingslibrary", "/_next/", "/api/")
 EMAIL = re.compile(r"[A-Za-z0-9._+-]+(?:@|%40|&#64;|&#x40;)[A-Za-z0-9.-]+\.[A-Za-z]{2,}", re.I)
+# SHA-256, em minúsculas, do primeiro nome da conta usada na captura da Library
+# antiga. A palavra não fica escrita no repositório, que é público.
+CAPTURED_NAME = "a2a78ada26ac2cbf1e86e768f348ef4c4d23697d6d44d652b81dba6c03cfed5a"
 SITE = "https://thesacredtest.com"
 OUTSIDE_THE_FUNNEL = {"app", "tests", "tools", "docs", ".git"}
 LINK_IN_CODE = re.compile(r"""["'`](?:https?://(?:www\.)?thesacredtest\.com)?/app(?:[/?#][^"'`\s]*)?["'`]""")
@@ -86,7 +90,11 @@ class Scan(unittest.TestCase):
         self.assertEqual(found, [])
 
     def test_no_name_left_from_the_captured_account(self):
-        found = [name_of(file) for file, text in text_files(APP) if re.search(r"\bForma\b", text)]
+        found = []
+        for file, text in text_files(APP):
+            words = {word.lower() for word in re.findall(r"[^\W\d_]+", text)}
+            if any(hashlib.sha256(word.encode()).hexdigest() == CAPTURED_NAME for word in words):
+                found.append(name_of(file))
         self.assertEqual(found, [])
 
     def test_every_internal_address_resolves(self):
