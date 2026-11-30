@@ -849,22 +849,22 @@ Library.refundFlow = {
       {
        "value": "yes",
        "label": "Yes, I got them",
-       "reply": "Good. From now on you do not need them to get in: everything you have is here in your library."
+       "reply": "Good. From now on you do not need them to get in: your Script and your Blueprint are here in your library."
       },
       {
        "value": "spam",
        "label": "I found them in Spam or Promotions",
-       "reply": "We are sorry they were hidden there. You do not need to hunt for them anymore: everything you have is here in your library."
+       "reply": "We are sorry they were hidden there. You do not need to hunt for them anymore: your Script and your Blueprint are here in your library."
       },
       {
        "value": "no",
        "label": "No, nothing arrived",
-       "reply": "Then you were left without directions, and we are sorry. It is worth one look in Spam or Promotions. Either way, everything you have is here in your library now."
+       "reply": "Then you were left without directions, and we are sorry. It is worth one look in Spam or Promotions. Either way, your Script and your Blueprint are here in your library now."
       },
       {
        "value": "unsure",
        "label": "I am not sure",
-       "reply": "That is all right. Everything those emails pointed to is here in your library now."
+       "reply": "That is all right. Your Script and your Blueprint are here in your library now."
       }
      ]
     },
@@ -1245,29 +1245,6 @@ Library.refundFlow = {
        "reply": "Understood. Write \"stop the Circle\" in the box near the end, and we will handle the cancellation along with this request."
       }
      ]
-    },
-    {
-     "id": "circle_wall",
-     "type": "choice",
-     "question": "Have you seen the Prayer Wall?",
-     "help": "Circle members post a prayer request there, and other members tap \"I prayed for this\".",
-     "options": [
-      {
-       "value": "posted",
-       "label": "Yes, and I posted a request",
-       "reply": "Then others in the app have been able to pray over what you shared. Placing a request is something only Circle members can do."
-      },
-      {
-       "value": "read",
-       "label": "Yes, I read and prayed for others",
-       "reply": "Thank you for praying for them."
-      },
-      {
-       "value": "no",
-       "label": "No, not yet",
-       "reply": "That is all right. The Prayer Wall is not part of this library."
-      }
-     ]
     }
    ]
   },
@@ -1364,7 +1341,7 @@ Library.refundFlow = {
       {
        "value": "not_meant",
        "label": "I did not mean to buy it",
-       "reply": "Thank you for saying so. Tell us at the end and we will return its seed. The rest of your library stays as it is unless you say otherwise."
+       "reply": "Thank you for saying so. Tell us at the end and we will return its seed. The rest of your order stays as it is unless you say otherwise."
       }
      ]
     }
@@ -1546,12 +1523,12 @@ Library.refundFlow = {
       {
        "value": "knew",
        "label": "Yes, I knew",
-       "reply": "It is true, and it will not change. Any other product whose seed is returned is removed from your library, and that includes the Blueprint if Time To Flourish is returned."
+       "reply": "It is true, and it will not change."
       },
       {
        "value": "didnt_know",
        "label": "No, I did not know",
-       "reply": "It is true: your Script stays in your library. Any other product whose seed is returned is removed from it, and that includes the Blueprint if Time To Flourish is returned."
+       "reply": "It is true: your Script stays in your library."
       }
      ]
     },
@@ -1564,7 +1541,7 @@ Library.refundFlow = {
       {
        "value": "part",
        "label": "Yes, keep some and return the rest",
-       "reply": "We can do that. In the box near the end, tell us what you want to keep. We will return the seed for the rest and leave in your library what you keep."
+       "reply": "We can do that. In the box near the end, tell us what you want to keep. We will return the seed for the rest."
       },
       {
        "value": "all",
@@ -1748,7 +1725,7 @@ Library.refundFlow = {
     "{NAME}, your request to have your seed returned is written below. Send it to us by email, and you do not need to do anything else.",
     "A person on our team will review it, and we will reply by email within 5 business days.",
     "Your seed is returned to the original payment method. How soon it shows on your statement depends on your bank.",
-    "Your Divine Manifestation Script stays yours. The other materials whose seed is returned will be removed from your library. Thank you for the time you gave us, and may the Lord walk with you."
+    "Your Divine Manifestation Script stays yours. Thank you for the time you gave us, and may the Lord walk with you."
    ]
   }
  }

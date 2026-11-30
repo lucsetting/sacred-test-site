@@ -6,6 +6,7 @@
 
   var flow = Library.refundFlow;
   var root = document.querySelector('[data-refund]');
+  var unsaved = document.querySelector('[data-refund-unsaved]'); // o aviso de que o aparelho não guardou
 
   // Decisões que viram e-mail para o suporte; "keep" e "wait" não enviam nada.
   var SENDS = { refund: 'Refund request', help: 'Help request' };
@@ -30,7 +31,7 @@
   var error = '';
 
   function save() {
-    Library.set('refund', { answers: answers, index: index, phase: phase });
+    unsaved.hidden = Library.set('refund', { answers: answers, index: index, phase: phase });
   }
 
   function add(parent, tag, className, text) {
@@ -80,6 +81,14 @@
     return Array.isArray(answer) ? answer : answer ? [String(answer)] : [];
   }
 
+  // As mesmas respostas, por extenso: o rótulo que o comprador leu em cada opção.
+  function labels(step) {
+    return chosen(step.id).map(function (value) {
+      var option = find(step.options, value);
+      return option ? option.label : value;
+    });
+  }
+
   function answer(id, value) {
     if (value.length) answers[id] = value;
     else delete answers[id];
@@ -91,6 +100,7 @@
     phase = next;
     error = '';
     if (phase !== 'done') save();
+    else unsaved.hidden = true; // o pedido já está escrito na tela
     render();
     var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
@@ -364,14 +374,11 @@
       if (step.type === 'text') return;
       if (item.section !== section) full.push('', (section = item.section).toUpperCase());
       full.push('', step.question);
-      chosen(step.id).forEach(function (value) {
-        var option = find(step.options, value);
-        full.push('- ' + (option ? option.label : value));
-      });
+      labels(step).forEach(function (label) { full.push('- ' + label); });
     });
 
     // No link: o essencial primeiro (decisão, quem é, as palavras do comprador)
-    // e depois as respostas em forma curta, enquanto couberem.
+    // e depois as respostas, uma linha por pergunta, enquanto couberem.
     var link = 'mailto:' + Library.supportEmail +
       '?subject=' + encode(SENDS[decision] + ': ' + Library.name() + ', ' + email) + '&body=';
     var note = '\r\n\r\n[Shortened to fit. The full text is on the request page, ready to copy.]';
@@ -391,7 +398,7 @@
     var short = answered.filter(function (item) { return item.step.type !== 'text'; }).sort(function (a, b) {
       return (ends.indexOf(b.section) >= 0) - (ends.indexOf(a.section) >= 0);
     }).map(function (item) {
-      return item.step.id + ': ' + chosen(item.step.id).join(', ');
+      return item.step.id + ': ' + labels(item.step).join('; ');
     });
     if (short.length) short.unshift('', 'Answers, in short:');
     short.every(function (line) {

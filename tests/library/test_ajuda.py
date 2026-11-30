@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect
 
-from support import SUPPORT_EMAIL, BrowserCase
+from support import BLOCKED_STORAGE, FULL_STORAGE, SUPPORT_EMAIL, BrowserCase, library_pages
 
 SKIP = "Skip the questions and send my request"
 REFUND = "I still want my seed returned"
@@ -12,6 +12,10 @@ BOUGHT_WITH = "The email you used when you bought"
 ANYTHING = "Anything you want us to know (optional)"
 DECISION = "Maria, what would you like to do now?"
 EMAIL_LINK_LIMIT = 2000  # acima disto há aplicativo de e-mail que corta o link
+NOT_KEPT = (
+    "This phone could not save your answers. You can still send your request:"
+    " finish it in this visit, without closing this page."
+)
 SECTIONS = [
     "First, what happened",
     "Your Divine Manifestation Script",
@@ -102,6 +106,15 @@ class Ajuda(BrowserCase):
         page.get_by_role("link", name="‹ My library").click()
         expect(page).to_have_url(re.compile(r"/app/$"))
 
+    def test_every_page_shows_the_support_email(self):
+        page = self.named_page("Maria")
+        for address in library_pages():
+            with self.subTest(address):
+                page.goto(address)
+                support = page.get_by_role("link", name=SUPPORT_EMAIL).first
+                expect(support).to_be_visible()
+                expect(support).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
+
     def test_request_page_explains_the_guarantee_without_counting_days(self):
         page = self.named_page("Maria")
         page.goto("/app/refund/")
@@ -151,7 +164,8 @@ class Ajuda(BrowserCase):
         # Para quem não tem aplicativo de e-mail: o endereço e o texto inteiro, para copiar.
         again = page.get_by_role("link", name="Open my email app")
         self.assertEqual(again.get_attribute("href"), page.evaluate("window.mailOpened[0]"))
-        expect(page.get_by_role("link", name=SUPPORT_EMAIL)).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
+        did_not_open = page.locator(".card", has_text="Your email did not open?")
+        expect(did_not_open.get_by_role("link", name=SUPPORT_EMAIL)).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
         shown = page.get_by_text(re.compile("^Refund request - Time To Flourish"))
         self.assertEqual(shown.inner_text(), request)
         page.get_by_role("button", name="Copy the text").click()
@@ -217,15 +231,17 @@ class Ajuda(BrowserCase):
         expect(page.get_by_text("1 of 36")).to_be_visible()
 
         page.get_by_role("button", name="The Circle (World's Largest Manifestation Club)").click()
-        expect(page.get_by_text("1 of 39")).to_be_visible()
+        expect(page.get_by_text("1 of 38")).to_be_visible()
         title = page.get_by_role("heading", level=1)
-        while title.inner_text() != "Have you seen the Prayer Wall?":
+        while title.inner_text() != "Did you know the Circle is a membership, billed $27 every month?":
             page.get_by_role("button", name=re.compile("^(Continue|Skip this question)$")).click()
 
         expect(page.get_by_text("The Circle", exact=True)).to_be_visible()
-        page.get_by_role("button", name="No, not yet").click()
-        expect(page.get_by_text("That is all right. The Prayer Wall is not part of this library.")).to_be_visible()
-        expect(page.get_by_role("link", name="See the Prayer Wall")).to_have_count(0)
+        page.get_by_role("button", name="No, I did not know that").click()
+        expect(page.get_by_text("It is $27 a month and it can be cancelled at any time.")).to_be_visible()
+        # o mural saiu da Library: o passo seguinte já é de outro produto ou da última seção
+        page.get_by_role("button", name="Continue").click()
+        expect(page.get_by_text("What would make this right", exact=True)).to_be_visible()
 
     def test_a_shortcut_in_a_reply_opens_the_page_and_the_request_keeps_the_place(self):
         page = self.request_page()
@@ -281,13 +297,13 @@ class Ajuda(BrowserCase):
         page.get_by_role("button", name="Continue where I stopped").click()
         expect(page.get_by_role("heading", level=1)).to_have_text("Which part of your order is this request about?")
 
-    def test_the_questionnaire_has_the_eleven_sections_and_the_fifty_three_steps(self):
+    def test_the_questionnaire_has_the_eleven_sections_and_the_fifty_two_steps(self):
         page = self.request_page()
         page.get_by_role("button", name="Begin the questions").click()
         title = page.get_by_role("heading", level=1)
         options = page.locator("button[aria-pressed]")
         replies = page.locator(".card")  # a caixa da réplica, debaixo das respostas
-        sections, questions, shortcuts, count = [], [], set(), ""
+        sections, questions, shortcuts, count, said = [], [], set(), "", []
 
         # Marca todas as respostas de todas as telas: com os cinco Locked products
         # marcados na primeira e as duas respostas de OPENS_A_STEP, nenhum passo fica de fora.
@@ -308,17 +324,25 @@ class Ajuda(BrowserCase):
                     "links => links.map(link => link.getAttribute('href'))"
                 )
                 shortcuts.update(links)
+                said.append(page.get_by_role("main").inner_text())  # com a réplica desta resposta
             if question in OPENS_A_STEP:
                 page.get_by_role("button", name=OPENS_A_STEP[question]).click()
             page.get_by_role("button", name="Continue").click()
 
         self.assertEqual(sections, SECTIONS)
-        self.assertEqual(len(questions), 53)
-        self.assertEqual(len(set(questions)), 53)
-        self.assertEqual(count, "53 of 53")
+        self.assertEqual(len(questions), 52)
+        self.assertEqual(len(set(questions)), 52)
+        self.assertEqual(count, "52 of 52")
+
+        # Nenhuma tela fala do mural, nem diz que a Library tira ou abre alguma coisa conforme a compra.
+        everything = "\n".join(said)
+        for gone in ("Prayer Wall", "removed from", "leave in your library", "everything you have is here"):
+            self.assertNotIn(gone, everything)
+        self.assertIn("It is true, and it will not change.", everything)
+        self.assertIn("It is true: your Script stays in your library.", everything)
 
         # Nenhum atalho leva ao mural, à sala do Circle nem ao conteúdo de um Locked product.
-        self.assertEqual(shortcuts - {"/app/help/"}, SHORTCUTS)
+        self.assertEqual(shortcuts - {"/app/help/", "mailto:" + SUPPORT_EMAIL}, SHORTCUTS)
         for address in SHORTCUTS:
             self.assertEqual(page.request.get(address).status, 200, address)
 
@@ -331,17 +355,23 @@ class Ajuda(BrowserCase):
         body = email_of(self.email_opened(page))[2]
         self.assertIn("Decision: I still want my seed returned", body)
         self.assertIn("Email used when buying: maria@example.com", body)
-        self.assertIn("Questions answered: 52 of 53", body)
+        self.assertIn("Questions answered: 51 of 52", body)
+        # as respostas vão por extenso, como o comprador as leu, e não em código
         self.assertIn(
-            "which_products: time_to_flourish, key_to_prosperity, manifestation_club, miracle_moment,"
-            " gnosis_code, abundance_rituals, not_sure",
+            "which_products: Time To Flourish (Script and Blueprint); The Key to Prosperity;"
+            " The Circle (World's Largest Manifestation Club); The Miracle Moment; The Gnosis Code;"
+            " The Abundance Rituals; I am not sure",
             body,
         )
-        self.assertIn("main_reason: not_meant", body)
-        self.assertIn("help_first: login_link, install, ritual, one_thing, none", body)
+        self.assertIn("main_reason: I did not mean to buy all of this", body)
+        self.assertNotRegex(body, r"\b[a-z]+_[a-z_]+\b(?!:)")  # nenhum código de resposta, como not_meant
+        self.assertTrue(body.endswith("[Shortened to fit. The full text is on the request page, ready to copy.]"), body)
         shown = page.get_by_text(re.compile("^Refund request - Time To Flourish")).inner_text()
         for question in questions[:-1]:  # a última é o campo de texto, que ficou vazio
             self.assertIn(question, shown)
+        self.assertIn("\nWhat is the main reason you are asking for your seed back?\n- I did not mean to buy all of this\n", shown)
+        self.assertIn("\n- Walk me through installing the app\n", shown)
+        self.assertNotIn("Prayer Wall", shown)
 
     def test_the_end_opens_an_email_to_support_with_the_decision_and_the_answers(self):
         page = self.request_page("Maria")
@@ -388,9 +418,9 @@ class Ajuda(BrowserCase):
             head + "In my own words: I never got the email. Please write to my daughter too.\n"
             "\n"
             "Answers, in short:\n"
-            "which_products: time_to_flourish\n"
-            "main_reason: access\n"
-            "help_first: login_link, install",
+            "which_products: Time To Flourish (Script and Blueprint)\n"
+            "main_reason: I could not find or open my materials\n"
+            "help_first: Send me the link to my library again; Walk me through installing the app",
         )
         shown = page.get_by_text(re.compile("^Help request - Time To Flourish"))
         self.assertEqual(
@@ -413,7 +443,8 @@ class Ajuda(BrowserCase):
             "- Send me the link to my library again\n"
             "- Walk me through installing the app",
         )
-        expect(page.get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
+        did_not_open = page.locator(".card", has_text="Your email did not open?")
+        expect(did_not_open.get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
         page.wait_for_timeout(300)
         self.assertEqual(asked, [], "enviar o pedido não pode chamar servidor nenhum")
 
@@ -493,3 +524,62 @@ class Ajuda(BrowserCase):
                     page.get_by_role("button", name="‹ Back").click()
                     page.get_by_role("button", name="‹ Back").click()
                 expect(page.get_by_role("button", name=on_return)).to_be_visible()
+
+    def test_the_end_of_a_refund_promises_only_what_the_library_does(self):
+        page = self.request_page("Maria")
+        page.get_by_role("button", name=SKIP).click()
+        page.get_by_label(BOUGHT_WITH).fill("maria@example.com")
+        page.get_by_role("button", name="Send it").click()
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Your request is ready to send")
+        expect(
+            page.get_by_text(
+                "Your Divine Manifestation Script stays yours. Thank you for the time you gave us,"
+                " and may the Lord walk with you."
+            )
+        ).to_be_visible()
+        expect(page.get_by_text("removed from your library")).to_have_count(0)
+
+    def test_when_the_phone_cannot_keep_the_answers_the_request_says_so_and_still_ends_in_an_email(self):
+        page = self.request_page("Maria")
+        warning = page.get_by_role("alert")
+        expect(warning).to_have_count(0)
+        page.evaluate(FULL_STORAGE)
+
+        page.get_by_role("button", name="Begin the questions").click()
+        expect(warning).to_have_text(NOT_KEPT)
+        page.get_by_role("button", name="I am not sure").click()
+        expect(warning).to_have_text(NOT_KEPT)
+        page.get_by_role("button", name=SKIP).click()
+        page.get_by_label(BOUGHT_WITH).fill("maria@example.com")
+        page.get_by_role("button", name="Send it").click()
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Your request is ready to send")
+        body = email_of(self.email_opened(page))[2]
+        self.assertIn("Questions answered: 1 of 36 (skipped the rest)", body)
+        self.assertIn("which_products: I am not sure", body)
+        expect(warning).to_have_count(0)  # o pedido já está escrito: não há mais o que perder
+
+    def test_with_storage_blocked_the_answers_stay_out_of_the_tab_and_the_request_still_ends_in_an_email(self):
+        self.context.add_init_script(BLOCKED_STORAGE)
+        page = self.new_page()
+        page.emulate_media(reduced_motion="reduce")
+        page.add_init_script(PHONE)
+        page.goto("/app/refund/")
+        page.get_by_label("What is your first name?").fill("Maria")
+        page.get_by_role("button", name="Open my library").click()
+        page.get_by_role("link", name="Skip for now").click()
+        tab = "() => window.name"  # o que o próximo site aberto nesta aba conseguiria ler
+        before = page.evaluate(tab)
+
+        page.get_by_role("button", name="Begin the questions").click()
+        page.get_by_role("button", name="I am not sure").click()
+        expect(page.get_by_role("alert")).to_have_text(NOT_KEPT)
+        page.get_by_role("button", name=SKIP).click()
+        page.get_by_label(BOUGHT_WITH).fill("maria.buyer@example.com")
+        page.get_by_label(ANYTHING).fill("Please stop the Circle too.")
+        page.get_by_role("button", name="Send it").click()
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Your request is ready to send")
+        self.assertIn("which_products: I am not sure", email_of(self.email_opened(page))[2])
+        self.assertEqual(page.evaluate(tab), before)
