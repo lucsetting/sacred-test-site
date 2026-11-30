@@ -47,6 +47,11 @@
       return threeLines(Library.journal.entry());
     },
 
+    // Quantos dias têm entrada, contando hoje (a Journey mostra "N days written").
+    days: function () {
+      return Object.keys(all()).length;
+    },
+
     // Os dias escritos que não são hoje, do mais recente ao mais antigo:
     // [{ date: 'AAAA-MM-DD', thankful, sentence, step, evening }].
     past: function () {

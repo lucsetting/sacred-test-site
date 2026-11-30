@@ -114,3 +114,28 @@ class Journal(BrowserCase):
         page.goto("/app/")
         expect(page.get_by_role("link", name="Write my three lines")).to_be_visible()
         expect(page.get_by_text("You wrote your three lines")).to_have_count(0)
+
+    def test_days_written_are_counted_for_the_journey(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        days = "() => Library.journal.days()"
+        self.assertEqual(page.evaluate(days), 0)
+
+        self.save(page)
+        self.assertEqual(page.evaluate(days), 0)
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        self.save(page)
+        self.assertEqual(page.evaluate(days), 1)
+        page.get_by_label(EVENING).fill("a stranger held the door")
+        self.save(page)
+        self.assertEqual(page.evaluate(days), 1)
+
+        self.set_clock("2026-12-01 21:00")
+        page.goto("/app/journal/")
+        page.get_by_label(EVENING).fill("rain after a dry week")
+        self.save(page)
+        page.close()
+
+        page = self.new_page()
+        page.goto("/app/")
+        self.assertEqual(page.evaluate(days), 2)
