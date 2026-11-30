@@ -13,6 +13,8 @@
   var complete = one('[data-complete]');
   var doneToday = one('[data-done-today]');
   var tomorrow = one('[data-tomorrow]');
+  var ahead = one('[data-ahead]');
+  var aheadDay = one('[data-ahead-day]');
   var items = document.querySelectorAll('[data-day]');
 
   // O que ler em cada dia, como no calendário do próprio Blueprint: três dias
@@ -48,6 +50,13 @@
       dot.nextElementSibling.firstElementChild.className = 'block text-lg ' + (number === day ? 'text-white' : isDone ? 'text-ink' : 'text-ink/70');
     });
 
+    // "Already further along?" oferece só os dias à frente do dia de hoje.
+    aheadDay.textContent = '';
+    for (var later = (day || blueprint.total) + 1; later <= blueprint.total; later++) {
+      aheadDay.appendChild(new Option('Day ' + later, later));
+    }
+    ahead.hidden = !aheadDay.options.length;
+
     today.hidden = !day;
     if (!day) return;
     var lines = items[day - 1].lastElementChild.children;
@@ -65,6 +74,12 @@
 
   complete.addEventListener('click', function () {
     blueprint.complete();
+    render();
+  });
+
+  one('[data-ahead-go]').addEventListener('click', function () {
+    blueprint.startAt(aheadDay.value);
+    ahead.open = false;
     render();
   });
 

@@ -44,6 +44,14 @@
       var state = saved();
       if (state.done >= TOTAL || markedToday(state)) return;
       Library.set('blueprint', { done: state.done + 1, last: Library.today() });
+    },
+
+    // "Already further along?": o comprador diz em que dia está. Os dias antes
+    // dele ficam feitos e ele abre hoje. Só anda para a frente: nada é desmarcado.
+    startAt: function (day) {
+      var chosen = Math.floor(Number(day));
+      if (!(chosen > saved().done && chosen <= TOTAL)) return;
+      Library.set('blueprint', { done: chosen - 1 });
     }
   };
 })();

@@ -1,5 +1,6 @@
 """Blueprint: ler, salvar e o caminho de 30 dias (ticket 7)."""
 import hashlib
+import re
 from pathlib import Path
 
 from playwright.sync_api import expect
@@ -103,3 +104,44 @@ class ThirtyDayPath(BrowserCase):
         expect(today.get_by_text("Day 2 is done.")).to_be_visible()
         expect(today.get_by_text("Day 3 opens tomorrow morning.")).to_be_visible()
         expect(page.get_by_text("2 of 30 days")).to_be_visible()
+
+    def test_list_of_the_30_days_shows_the_completed_ones(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        days = page.get_by_role("listitem")
+        completed = page.get_by_role("img", name=re.compile(r"^Day \d+ done$"))
+        expect(days.nth(0)).to_contain_text("I choose to trust God")
+        expect(days.nth(29)).to_contain_text("I enter the new season with gratitude")
+        expect(days.nth(29)).to_contain_text("10 · Peace, Protection, and New Seasons")
+        expect(completed).to_have_count(0)
+
+        self.today(page).get_by_role("button", name="I completed Day 1").click()
+        expect(days.nth(0).get_by_role("img", name="Day 1 done")).to_be_visible()
+        expect(completed).to_have_count(1)
+
+        self.set_clock("2026-11-30 07:00")
+        page.goto(PATH)
+        expect(completed).to_have_count(1)
+        self.today(page).get_by_role("button", name="I completed Day 2").click()
+        expect(days.nth(1).get_by_role("img", name="Day 2 done")).to_be_visible()
+        expect(completed).to_have_count(2)
+        expect(days.nth(2)).to_contain_text("3")
+
+    def test_already_further_along_marks_the_days_before_the_chosen_one(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto(PATH)
+        page.get_by_text("Already further along?").click()
+        expect(page.get_by_text("The days before it will be marked as done.")).to_be_visible()
+        page.get_by_label("Already further along?").select_option("Day 5")
+        page.get_by_role("button", name="Start here").click()
+
+        today = self.today(page)
+        expect(today.get_by_text("Day 5", exact=True)).to_be_visible()
+        expect(today.get_by_text("2 · Abundance and Provision")).to_be_visible()
+        expect(today.get_by_text("“I open my hands to receive”")).to_be_visible()
+        expect(today.get_by_text("#2", exact=True)).to_be_visible()
+        expect(today.get_by_role("button", name="I completed Day 5")).to_be_visible()
+        expect(page.get_by_text("4 of 30 days")).to_be_visible()
+        completed = page.get_by_role("img", name=re.compile(r"^Day \d+ done$"))
+        expect(completed).to_have_count(4)
+        expect(page.get_by_role("img", name="Day 4 done")).to_be_visible()
