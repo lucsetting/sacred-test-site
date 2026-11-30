@@ -316,6 +316,7 @@ class Lembrete(BrowserCase):
         cases = (
             ("Safari do iPhone", IPHONE_SAFARI, False, False),
             ("ícone da tela inicial do iPhone", IPHONE_HOME_SCREEN, True, True),
+            ("ícone da tela inicial, apresentando-se como o Safari", IPHONE_SAFARI, True, True),
             ("navegador de dentro de outro aplicativo", IPHONE_HOME_SCREEN, False, True),
             ("Chrome do iPhone", IPHONE_CHROME, False, True),
             ("Chrome do Android", ANDROID_CHROME, False, False),
