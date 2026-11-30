@@ -120,6 +120,18 @@ class Instalar(BrowserCase):
                 page.get_by_role("button", name="Open my library").click()
                 expect(page).to_have_url(re.compile(r"/app/$"))
 
+    def test_steps_reopened_in_the_phones_own_browser_still_lead_where_the_buyer_was_going(self):
+        # "First, open this page in your browser": o navegador do celular ainda não sabe o nome
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto(STEPS + "?next=" + quote("/app/?from=link", safe=""))
+        page.get_by_label("What is your first name?").fill("Maria")
+        page.get_by_role("button", name="Open my library").click()
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("Put the library on your phone")
+        page.get_by_role("link", name="Done, open my library").click()
+        expect(page).to_have_url(re.compile(r"/app/\?from=link$"))
+        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
+
     def test_install_steps_only_send_the_buyer_into_the_library(self):
         page = self.named_page("Maria")
         outside = (
