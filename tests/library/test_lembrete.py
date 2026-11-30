@@ -1,0 +1,180 @@
+"""Lembrete da manhã: um evento diário no calendário do celular (ticket 10)."""
+import re
+from pathlib import Path
+
+from playwright.sync_api import expect
+
+from support import BrowserCase
+
+HOURS = (
+    ["4:00 AM", "5:00 AM", "6:00 AM", "7:00 AM", "8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM"]
+    + ["1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM", "7:00 PM", "8:00 PM", "9:00 PM", "10:00 PM"]
+)
+LIBRARY = "https://thesacredtest.com/app/"
+
+# --- Leitor de iCalendar (RFC 5545), só com o que este teste confere -------------------------
+
+# nome *(";" parâmetro "=" valor *("," valor)) ":" valor  (seção 3.1)
+_PARAM_VALUE = r'(?:"[^"]*"|[^";:,]*)'
+_LINE = re.compile(
+    r"(?P<name>[A-Za-z0-9-]+)"
+    rf"(?P<params>(?:;[A-Za-z0-9-]+={_PARAM_VALUE}(?:,{_PARAM_VALUE})*)*)"
+    r":(?P<value>.*)"
+)
+
+
+class Component:
+    """Um BEGIN ... END do arquivo: propriedades e os componentes de dentro."""
+
+    def __init__(self, name):
+        self.name, self.properties, self.children = name, [], []
+
+    def one(self, name):
+        """(parâmetros, valor) da propriedade, que tem de aparecer uma vez só."""
+        found = [(params, value) for prop, params, value in self.properties if prop == name]
+        assert len(found) == 1, f"{self.name}: {name} aparece {len(found)} vez(es)"
+        return found[0]
+
+    def value(self, name):
+        return self.one(name)[1]
+
+    def text(self, name):
+        return unescape(self.value(name))
+
+    def parts(self, name):
+        return [child for child in self.children if child.name == name]
+
+
+def unescape(value):
+    """Valor do tipo TEXT (seção 3.3.11): só \\\\ \\; \\, e \\n existem; ; e , soltos são erro."""
+    out, i = [], 0
+    while i < len(value):
+        char = value[i]
+        if char == "\\":
+            assert i + 1 < len(value), "barra invertida solta no fim do texto"
+            escaped = value[i + 1]
+            assert escaped in "\\;,nN", f"escape que não existe: \\{escaped}"
+            out.append("\n" if escaped in "nN" else escaped)
+            i += 2
+        else:
+            assert char not in ";,", f"'{char}' sem escape num texto"
+            out.append(char)
+            i += 1
+    return "".join(out)
+
+
+def read_calendar(raw):
+    """Lê os octetos de um arquivo iCalendar e devolve o VCALENDAR.
+
+    Reprova o que a RFC não aceita: linha que não termina em CRLF, linha com mais
+    de 75 octetos, dobra que corta uma letra ao meio e BEGIN sem o seu END.
+    """
+    assert raw.endswith(b"\r\n"), "a última linha termina em CRLF"
+    lines = []
+    for physical in raw[:-2].split(b"\r\n"):
+        assert b"\r" not in physical and b"\n" not in physical, "quebra de linha que não é CRLF"
+        assert len(physical) <= 75, f"linha de {len(physical)} octetos (o limite é 75)"
+        physical.decode("utf-8")  # cada linha sozinha é UTF-8 inteiro: a dobra não cortou uma letra
+        if physical[:1] in (b" ", b"\t"):
+            assert lines, "continuação sem linha antes"
+            lines[-1] += physical[1:]
+        else:
+            lines.append(physical)
+
+    root, open_parts = None, []
+    for line in lines:
+        match = _LINE.fullmatch(line.decode("utf-8"))
+        assert match, f"linha fora do formato: {line[:40]!r}"
+        name, value = match["name"].upper(), match["value"]
+        params = dict(param.split("=", 1) for param in match["params"].split(";")[1:])
+        if name == "BEGIN":
+            part = Component(value.upper())
+            if open_parts:
+                open_parts[-1].children.append(part)
+            else:
+                assert root is None, "mais de um componente de fora"
+                root = part
+            open_parts.append(part)
+        elif name == "END":
+            assert open_parts and open_parts[-1].name == value.upper(), f"END:{value} sem o seu BEGIN"
+            open_parts.pop()
+        else:
+            assert open_parts, f"{name} fora de um componente"
+            open_parts[-1].properties.append((name, params, value))
+    assert root is not None and not open_parts, "BEGIN sem END"
+    return root
+
+
+# --- Testes ---------------------------------------------------------------------------------
+
+
+class Lembrete(BrowserCase):
+    def add_to_calendar(self, page):
+        """Toca no botão e devolve os octetos do arquivo que o aparelho recebeu."""
+        with page.expect_download() as download:
+            page.get_by_role("link", name="Add my reminder to my calendar").click()
+        self.assertEqual(download.value.suggested_filename, "morning-prayer.ics")
+        return Path(download.value.path()).read_bytes()
+
+    def event_from(self, page):
+        calendar = read_calendar(self.add_to_calendar(page))
+        self.assertEqual(calendar.name, "VCALENDAR")
+        (event,) = calendar.parts("VEVENT")
+        return event
+
+    def test_opened_directly_it_offers_the_times_from_4_am_to_10_pm(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("My Morning Reminder")
+        time = page.get_by_label("At what time?")
+        self.assertEqual(time.locator("option").all_inner_texts(), HOURS)
+        expect(time.locator("option:checked")).to_have_text("7:00 AM")
+        expect(page.get_by_role("link", name="Add my reminder to my calendar")).to_be_visible()
+
+    def test_button_hands_over_an_event_every_day_at_the_chosen_time_with_the_library_link(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        page.get_by_label("At what time?").select_option(label="6:00 AM")
+
+        event = self.event_from(page)
+
+        params, start = event.one("DTSTART")
+        self.assertEqual(start, "20261129T060000")  # 6 da manhã de hoje, sem Z: hora local do aparelho
+        self.assertEqual(params, {})  # e sem fuso amarrado
+        self.assertEqual(event.value("RRULE"), "FREQ=DAILY")  # todo dia, sem data para acabar
+        self.assertEqual(event.value("URL"), LIBRARY)
+        self.assertIn(LIBRARY, event.text("DESCRIPTION"))
+
+    def test_the_file_is_a_valid_icalendar_with_an_alarm_at_the_time_of_the_event(self):
+        # Nome inventado para forçar o escape (; , \) e uma dobra de linha no meio de letras de 3 octetos.
+        name = 'Zé; Al, "B" \\' + "日本語" * 9
+        page = self.named_page(name, now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+
+        raw = self.add_to_calendar(page)
+        calendar = read_calendar(raw)  # o leitor reprova CRLF errado, linha longa e letra cortada
+
+        self.assertIn(b"\r\n ", raw, "o arquivo do teste tem de ter linha dobrada")
+        self.assertEqual(calendar.name, "VCALENDAR")
+        self.assertEqual(calendar.value("VERSION"), "2.0")
+        self.assertTrue(calendar.value("PRODID"))
+        (event,) = calendar.parts("VEVENT")
+        self.assertTrue(event.value("UID"))
+        self.assertEqual(event.value("DTSTAMP"), "20261129T140000Z")  # 9h em Nova York, em UTC
+        self.assertEqual(event.value("DTSTART"), "20261129T070000")
+        self.assertRegex(event.value("DTEND"), r"^20261129T07[0-5]\d00$")
+        self.assertGreater(event.value("DTEND"), event.value("DTSTART"))
+        self.assertIn(name, event.text("SUMMARY"))
+        (alarm,) = event.parts("VALARM")
+        self.assertEqual(alarm.value("ACTION"), "DISPLAY")
+        self.assertTrue(alarm.text("DESCRIPTION"))
+        self.assertRegex(alarm.value("TRIGGER"), r"^-?PT0[SM]$")  # toca na hora do evento
+
+    def test_each_file_is_a_new_event(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        page.goto("/app/reminder/")
+        first = self.event_from(page).value("UID")
+
+        page.goto("/app/reminder/")
+        self.assertNotEqual(self.event_from(page).value("UID"), first)
