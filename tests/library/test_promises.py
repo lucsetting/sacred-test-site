@@ -8,7 +8,8 @@ e rode:
 
     KJV_TEXT=/caminho/10-0.txt python3 tests/library/run.py --only promises
 
-O arquivo conferido em 30/11/2026 tem 4.436.268 bytes e SHA-256 0f1a83cb…3fda986.
+O arquivo conferido em 30/11/2026 tem 4.436.268 bytes e este SHA-256:
+0f1a83cbcdc1d3fae6bcc3daaa496d4fa723fcce9526e84e20df12ae33fda986.
 Sem KJV_TEXT esse teste é pulado e fica valendo o selo CONFERRED, que só fecha com
 a lista exatamente como foi conferida.
 """
