@@ -102,7 +102,9 @@
       open.appendChild(span('mt-3 block font-serif text-[1.35rem] leading-snug text-white', '“' + promise.text + '”'));
       open.appendChild(span('mt-3 block text-lg font-semibold text-gold-strong', promise.ref));
       open.appendChild(span('mt-3 block text-base text-muted', 'Kept in your album of promises.'));
-      card.className = 'rise mt-6 w-full rounded-[1.4rem] border px-5 py-6 text-center border-gold/70 bg-[#131a3d]';
+      // sem a entrada atrasada da celebração: a Promise aparece no toque
+      card.className = 'mt-6 w-full rounded-[1.4rem] border px-5 py-6 text-center border-gold/70 bg-[#131a3d]';
+      card.style.animationDelay = '';
       card.setAttribute('aria-expanded', 'true');
       card.replaceChild(open, closed);
       if (Library.chime) Library.chime('tap');

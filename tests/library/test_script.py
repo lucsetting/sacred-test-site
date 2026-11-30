@@ -340,3 +340,58 @@ class Script(BrowserCase):
         self.assert_candle_is_lit(page.locator(".card", has_text="You prayed today.").locator("svg"))
         page.goto("/app/")
         self.assert_candle_is_lit(page.get_by_role("img", name="1 / 7").locator("svg").first)
+
+    def test_celebration_left_open_overnight_gives_way_to_a_new_amen(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        amen = page.get_by_role("button", name="Amen. I prayed today.")
+        celebration = page.get_by_role("dialog")
+        page.goto(SCRIPT)
+        amen.click()
+        expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+
+        # o comprador larga o celular com a celebração aberta e volta na manhã seguinte
+        self.set_clock("2026-11-30 07:30")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+
+        expect(celebration).to_be_hidden()
+        expect(amen).to_be_visible()
+        self.assertEqual(page.locator("body").evaluate("el => getComputedStyle(el).overflowY"), "visible")
+        amen.click()
+        expect(celebration.get_by_text("Candle 2 of 7 is lit")).to_be_visible()
+        expect(celebration.get_by_text("“You came back. I was waiting for you.”")).to_be_visible()
+        # só a celebração de hoje: nada sobrou da de ontem
+        expect(celebration.get_by_role("img")).to_have_count(1)
+        expect(celebration.get_by_role("img", name="2 / 7")).to_be_visible()
+        expect(celebration.locator("[data-celebration-lamp] svg")).to_have_count(1)
+        expect(celebration.get_by_role("button", name="Tap to open today's promise")).to_have_count(1)
+
+    def test_celebration_still_open_on_the_same_day_stays_open(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+        celebration = page.get_by_role("dialog")
+        expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+
+        self.set_clock("2026-11-29 21:00")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(celebration.get_by_text("Candle 1 of 7 is lit")).to_be_visible()
+
+    def test_escape_closes_the_celebration_and_the_page_behind_is_out_of_reach_while_it_is_open(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        behind = page.locator("main")
+        self.assertFalse(behind.evaluate("el => el.inert"))
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+        celebration = page.get_by_role("dialog")
+        expect(celebration).to_be_focused()
+        # com a celebração aberta, nem o teclado nem o leitor de tela alcançam o Script atrás dela
+        self.assertTrue(behind.evaluate("el => el.inert"))
+
+        page.keyboard.press("Escape")
+        expect(celebration).to_be_hidden()
+        self.assertFalse(behind.evaluate("el => el.inert"))
+        self.assertEqual(page.locator("body").evaluate("el => getComputedStyle(el).overflowY"), "visible")
+        prayed = page.get_by_text("You prayed today. Morning 1.")
+        expect(prayed).to_be_visible()
+        expect(prayed).to_be_in_viewport()
+        expect(page.get_by_role("button", name="Print or save as PDF")).to_be_enabled()

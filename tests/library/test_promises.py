@@ -153,6 +153,22 @@ class Promises(BrowserCase):
         expect(page.get_by_text(FIRST[0], exact=True)).to_be_visible()
         expect(page.get_by_text("Your first promise is waiting.")).to_be_hidden()
 
+    def test_the_promise_shows_at_once_when_the_buyer_opens_it(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        celebration = self.pray(page)
+        closed = celebration.get_by_role("button", name="Tap to open today's promise")
+        opacity = "el => Number(getComputedStyle(el).opacity)"
+        expect(closed).to_be_visible()
+        page.wait_for_function("card => getComputedStyle(card).opacity === '1'", arg=closed.element_handle())
+
+        closed.click()
+        promise = celebration.get_by_role("button", expanded=True)
+        # o toque não esconde o que já estava à vista
+        self.assertEqual(promise.evaluate(opacity), 1)
+        page.wait_for_timeout(700)  # o tempo de a Promise abrir
+        self.assertEqual(promise.evaluate(opacity), 1)
+        self.assertEqual(promise.get_by_text(FIRST[1]).evaluate("el => Number(getComputedStyle(el.parentElement).opacity)"), 1)
+
     def test_second_morning_reveals_the_second_promise_and_the_rest_stay_locked(self):
         page = self.named_page("Maria", now="2026-11-29 07:30")
         self.pray(page)

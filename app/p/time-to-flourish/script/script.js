@@ -34,6 +34,7 @@
   var amen = document.querySelector('[data-amen]');
   var done = document.querySelector('[data-amen-done]');
   var celebration = document.querySelector('[data-celebration]');
+  var behind = document.querySelector('main'); // o Script, atrás da celebração
   // O que Jesus diz na celebração, da 1ª à 7ª Morning, e depois dela.
   var LINES = [
     'You came. That is all I asked of you today.',
@@ -50,15 +51,25 @@
 
   done.insertBefore(mornings.lamp({ lit: true, size: 44 }), done.firstChild);
 
+  function part(name) { return celebration.querySelector('[data-celebration-' + name + ']'); }
+
+  // Fecha a celebração: o Script atrás dela volta a rolar e a ser alcançado.
+  function closeCelebration() {
+    celebration.hidden = true;
+    behind.inert = false;
+    document.body.style.overflow = '';
+  }
+
   function render() {
     var prayed = mornings.prayedToday();
+    // Celebração deixada aberta de um dia para o outro: hoje ainda não foi
+    // rezado, e ela não pode cobrir o Amen.
+    if (!prayed) closeCelebration();
     amen.hidden = prayed;
     done.hidden = !prayed;
     done.querySelector('[data-morning-total]').textContent = mornings.total();
     done.querySelector('[data-amen-journal]').hidden = Library.journal.stepDone();
   }
-
-  function part(name) { return celebration.querySelector('[data-celebration-' + name + ']'); }
 
   function celebrate(morning) {
     var total = morning.total;
@@ -66,6 +77,12 @@
     var streak = journey.streak();
     var plant = journey.plant(total);
     var sealed = journey.sealDate() === morning.date; // a sétima Morning é a de hoje
+    var grown = part('plant').querySelector('svg');
+    // a página pode ter ficado aberta desde a celebração de ontem: começa do zero
+    part('lamp').textContent = '';
+    part('lamps').textContent = '';
+    if (grown) grown.remove();
+    part('plant').hidden = true;
     celebration.setAttribute('aria-label', 'Amen, ' + Library.name() + '.');
     part('lamp').appendChild(mornings.lamp({ lit: true, fresh: true, size: 104 }));
     part('count').textContent = total <= 7 ? 'Candle ' + total + ' of 7 is lit' : 'Morning ' + total;
@@ -82,6 +99,7 @@
     part('to-seal').hidden = !sealed;
     part('to-journal').hidden = sealed || Library.journal.stepDone();
     celebration.hidden = false;
+    behind.inert = true;
     celebration.focus();
     document.body.style.overflow = 'hidden';
     Library.chime(sealed ? 'seal' : 'amen');
@@ -93,8 +111,14 @@
     if (morning.isNew) celebrate(morning);
   });
 
-  render();
+  // Esc fecha a celebração e deixa o comprador no aviso de que já rezou hoje.
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || celebration.hidden) return;
+    closeCelebration();
+    done.tabIndex = -1;
+    done.focus();
+  });
+
   // A página pode ficar aberta de um dia para o outro (Library instalada no celular).
-  document.addEventListener('visibilitychange', render);
-  window.addEventListener('pageshow', render);
+  Library.onShow(render);
 })();
