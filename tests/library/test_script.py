@@ -261,3 +261,45 @@ class Script(BrowserCase):
         expect(page.get_by_role("link", name="You prayed your Script")).to_be_visible()
         page.goto(SCRIPT)
         expect(page.get_by_text("You prayed today. Morning 1.")).to_be_visible()
+
+    def test_mornings_interface_the_other_pages_rely_on(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        page.evaluate(
+            "() => { window.heard = []; document.addEventListener('library:morning', e => window.heard.push(e.detail)); }"
+        )
+        state = "() => [Library.mornings.list(), Library.mornings.total(), Library.mornings.prayedToday()]"
+        self.assertEqual(page.evaluate(state), [[], 0, False])
+
+        first = {"isNew": True, "total": 1, "date": "2026-11-29"}
+        self.assertEqual(page.evaluate("() => Library.mornings.pray()"), first)
+        self.assertEqual(page.evaluate("() => Library.mornings.pray()"), {**first, "isNew": False})
+        self.assertEqual(page.evaluate(state), [["2026-11-29"], 1, True])
+
+        self.set_clock("2026-12-01 06:00")
+        self.assertEqual(page.evaluate(state), [["2026-11-29"], 1, False])
+        second = {"isNew": True, "total": 2, "date": "2026-12-01"}
+        self.assertEqual(page.evaluate("() => Library.mornings.pray()"), second)
+        self.assertEqual(page.evaluate(state), [["2026-11-29", "2026-12-01"], 2, True])
+        # o aviso só sai quando a Morning é nova
+        self.assertEqual(page.evaluate("() => window.heard"), [first, second])
+
+    def test_celebration_keeps_a_place_for_the_promise(self):
+        page = self.named_page("Maria", now="2026-11-29 07:30")
+        page.goto(SCRIPT)
+        # o que o ticket das Promises vai fazer: ouvir a Morning nova e preencher o lugar marcado
+        page.evaluate(
+            """() => document.addEventListener('library:morning', event => {
+                document.querySelector('[data-celebration-promise]').textContent = 'Promise of Morning ' + event.detail.total;
+            })"""
+        )
+        page.get_by_role("button", name="Amen. I prayed today.").click()
+
+        celebration = page.get_by_role("dialog")
+        promise = celebration.get_by_text("Promise of Morning 1")
+        expect(promise).to_be_visible()
+        top = "el => el.getBoundingClientRect().top"
+        said = celebration.locator("figure").evaluate(top)
+        back = celebration.get_by_role("link", name="Back to my library").evaluate(top)
+        self.assertLess(said, promise.evaluate(top))
+        self.assertLess(promise.evaluate(top), back)
