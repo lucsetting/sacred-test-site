@@ -197,7 +197,9 @@ class Showcases(BrowserCase):
                 expect(buy).to_be_visible()
                 expect(buy).to_have_attribute("href", link)
                 expect(page.get_by_text(price)).to_be_visible()
-                expect(page.get_by_text("You will finish on our secure payment page.")).to_be_visible()
+                expect(page.get_by_text("You will finish on our secure payment page.", exact=True)).to_be_visible()
+                # a Library não abre nada sozinha depois da compra: ela não sabe quem comprou o quê
+                self.assertNotRegex(page.content(), r"(?i)payment is approved|opens here")
                 expect(page.get_by_text("Money-back guarantee", exact=True)).to_be_visible()
 
                 page.get_by_role("link", name="How to get it").click()
@@ -256,13 +258,16 @@ class Showcases(BrowserCase):
         expect(seeds.nth(1)).to_have_attribute("href", "https://example.com/seed/77?again=1")
         for sentence in (
             "Choose your seed below. They are the same seeds you saw the first time, and you choose the amount.",
-            "As soon as the payment is approved, The Family Blessing opens here in your library.",
             "Type the names, open each prayer, and print it if you like.",
             "One single payment. You choose the seed.",
             "This is a separate seed, and it is completely optional.",
             "Your purchase is protected by a money-back guarantee; the guarantee period is shown at checkout.",
         ):
             expect(page.get_by_text(sentence)).to_be_visible()
+        expect(page.get_by_text("Nothing changes in what you already have.")).to_be_visible()
+        # a Library não abre nada sozinha depois da compra; sem esse passo, "How it works" tem dois
+        self.assertNotRegex(page.content(), r"(?i)payment is approved|opens (here|The Family Blessing)")
+        expect(page.locator("ol.steps > li:visible")).to_have_count(2)
 
         self.give_links(page, {f"family-{seed}": f"https://example.com/seed/{seed}" for seed in (27, 47, 77, 100)})
         page.goto("/app/family/")
