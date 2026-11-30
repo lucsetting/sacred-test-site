@@ -42,6 +42,11 @@
       return threeLines(entry) && !hadThree ? 'step' : 'saved';
     },
 
+    // As três linhas da manhã de hoje estão escritas (passo 2 do cartão "Today").
+    stepDone: function () {
+      return threeLines(Library.journal.entry());
+    },
+
     // Os dias escritos que não são hoje, do mais recente ao mais antigo:
     // [{ date: 'AAAA-MM-DD', thankful, sentence, step, evening }].
     past: function () {

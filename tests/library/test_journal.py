@@ -1,4 +1,6 @@
 """Journal: as três linhas da manhã, a linha da noite e os dias passados (ticket 6)."""
+import re
+
 from playwright.sync_api import expect
 
 from support import BrowserCase
@@ -66,3 +68,49 @@ class Journal(BrowserCase):
         expect(days.nth(0)).to_contain_text("Monday, November 30")
         expect(days.nth(0)).to_contain_text("forgiving my brother")
         expect(days.nth(1)).to_contain_text("Sunday, November 29")
+
+    def test_saving_with_everything_empty_writes_no_entry(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/journal/")
+        past = page.locator("section", has=page.get_by_role("heading", name="My past days"))
+
+        self.save(page)
+        warning = page.get_by_text("Write at least one line before saving.")
+        expect(warning).to_be_visible()
+        page.get_by_label(THANKFUL).fill("   ")
+        expect(warning).to_be_hidden()
+        page.get_by_label(EVENING).fill("\n\n")
+        self.save(page)
+        expect(warning).to_be_visible()
+        expect(page.get_by_text("Saved.")).to_be_hidden()
+
+        self.set_clock("2026-11-30 08:00")
+        page.goto("/app/journal/")
+        expect(past.get_by_text("Your first lines will appear here.")).to_be_visible()
+        expect(past.get_by_role("listitem")).to_have_count(0)
+
+    def test_today_card_marks_the_three_lines_done_on_the_day_they_are_written(self):
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        page.goto("/app/")
+        page.get_by_role("link", name="Write my three lines").click()
+        expect(page).to_have_url(re.compile(r"/app/journal/$"))
+
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        page.get_by_role("link", name="My library").click()
+        expect(page.get_by_role("link", name="Write my three lines")).to_be_visible()
+
+        page.get_by_role("link", name="Write my three lines").click()
+        page.get_by_label(SENTENCE).fill("I open my hands to receive")
+        page.get_by_label(STEP).fill("calling my sister")
+        self.save(page)
+        expect(page.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
+        page.get_by_role("link", name="My library").click()
+        expect(page.get_by_role("link", name="You wrote your three lines")).to_be_visible()
+        expect(page.get_by_text("Write my three lines")).to_have_count(0)
+
+        self.set_clock("2026-11-30 08:00")
+        page.goto("/app/")
+        expect(page.get_by_role("link", name="Write my three lines")).to_be_visible()
+        expect(page.get_by_text("You wrote your three lines")).to_have_count(0)
