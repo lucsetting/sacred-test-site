@@ -120,3 +120,42 @@ class Banner(BrowserCase):
         expect(top.locator("video")).to_have_count(0)
         expect(hear).to_be_hidden()
         self.assert_top_is(page, "welcome")
+
+    def test_library_left_open_overnight_shows_the_new_day_when_the_buyer_comes_back(self):
+        back_to_the_library = "() => document.dispatchEvent(new Event('visibilitychange'))"
+        page = self.named_page("Maria", now="2026-11-29 20:30")
+        page.goto("/app/")
+        today = page.locator("section").filter(has_text="Today ·")
+        # a primeira visita mostra "Welcome" enquanto o dia for o mesmo
+        page.evaluate(back_to_the_library)
+        self.assert_top_is(page, "welcome")
+
+        page.goto("/app/journal/")
+        page.get_by_label("Today I am thankful for…").fill("my daughter's call")
+        page.get_by_label("The sentence that touched me most is…").fill("I open my hands to receive")
+        page.get_by_label("My small step of faith today will be…").fill("calling my sister")
+        page.get_by_role("button", name="Save my journal").click()
+        page.get_by_role("link", name="My library").click()
+        self.assert_top_is(page, "evening")
+        expect(today.get_by_text("Sunday, November 29")).to_be_visible()
+        expect(today.get_by_role("link", name="You wrote your three lines")).to_be_visible()
+
+        # a Library instalada no celular fica aberta, e o comprador volta na manhã seguinte
+        self.set_clock("2026-11-30 07:30")
+        page.evaluate(back_to_the_library)
+
+        self.assert_top_is(page, "morning")
+        expect(today.get_by_text("Monday, November 30")).to_be_visible()
+        expect(today.get_by_text("Sunday, November 29")).to_have_count(0)
+        expect(today.get_by_role("link", name="Write my three lines")).to_be_visible()
+        expect(today.get_by_text("You wrote your three lines")).to_have_count(0)
+        expect(today.get_by_role("link", name="Write my three lines").locator(".step-dot")).to_have_text("2")
+
+    def test_first_visit_left_open_overnight_greets_by_the_hour_the_next_day(self):
+        page = self.named_page("Maria", now="2026-11-29 20:30")
+        page.goto("/app/")
+        self.assert_top_is(page, "welcome")
+
+        self.set_clock("2026-11-30 13:00")
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        self.assert_top_is(page, "afternoon")
