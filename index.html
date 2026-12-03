@@ -110,7 +110,7 @@
       <div class="hero-copy">
         <h1>Seven minutes with God's Word, every morning</h1>
         <p class="sub">Receive a daily reading of prayers, scriptures and declarations to read aloud each morning.</p>
-        <a class="cta" data-buy href="https://checkout.kashpay.com/checkout/checkout-1795836091200">Buy Now – $27</a>
+        <a class="cta" data-buy href="https://checkout-ds24.com/product/772944?plan=1576043&hide_plans">Buy Now – $27</a>
         <p class="micro">Delivered instantly by email · 90-day guarantee</p>
       </div>
       <blockquote class="verse">“It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.”
@@ -161,7 +161,7 @@
 
   <section class="center">
     <h2>Your first morning can be tomorrow</h2>
-    <a class="cta" data-buy href="https://checkout.kashpay.com/checkout/checkout-1795836091200">Buy Now – $27</a>
+    <a class="cta" data-buy href="https://checkout-ds24.com/product/772944?plan=1576043&hide_plans">Buy Now – $27</a>
     <p class="micro center">Delivered instantly by email · 90-day guarantee</p>
   </section>
 </main>
@@ -172,7 +172,7 @@
 </footer>
 <script>
   // leva as UTMs/fbclid do anúncio para o checkout de $27
-  document.querySelectorAll('a[data-buy]').forEach(function (a) { a.href += location.search; });
+  document.querySelectorAll('a[data-buy]').forEach(function (a) { if (location.search) a.href += '&' + location.search.slice(1); });
 </script>
 </body>
 </html>
