@@ -10,8 +10,11 @@
   var emailInput = form.elements['email'];
   var nameInput = form.elements['first-name'];
   var error = form.querySelector('[data-error]');
-  emailInput.value = Library.email();
-  nameInput.value = Library.name();
+  // ?switch: "Use another email" do rodapé; as caixas chegam vazias para a outra conta.
+  if (!new URLSearchParams(location.search).has('switch')) {
+    emailInput.value = Library.email();
+    nameInput.value = Library.name();
+  }
 
   function complain(input, text) {
     error.textContent = text;

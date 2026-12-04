@@ -79,9 +79,14 @@ def _browser(profile):
 
 
 def library_pages():
-    """Endereço de cada página da Library, tirado dos index.html de app/."""
+    """Endereço de cada página da Library, tirado dos index.html de app/.
+
+    Os endereços antigos que só redirecionam (vitrines de antes de 04/12/2026) ficam de fora.
+    """
     pages = []
     for index in sorted(APP.rglob("index.html")):
+        if 'http-equiv="refresh"' in index.read_text():
+            continue
         folder = index.parent.relative_to(ROOT).as_posix()
         pages.append(f"/{folder}/")
     return pages

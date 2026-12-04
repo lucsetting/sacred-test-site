@@ -77,9 +77,10 @@
     return name.indexOf('@') < 0 ? name : '';
   }
 
+  // Qualquer e-mail entra (dono, 04/12/2026: a compra ainda não é conferida): basta texto, @, texto.
   function cleanEmail(value) {
     var email = String(value == null ? '' : value).trim().toLowerCase();
-    return /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,24}$/.test(email) && email.length <= 120 ? email : '';
+    return /^[^\s@<>"']+@[^\s@<>"']+$/.test(email) && email.length <= 120 ? email : '';
   }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -116,9 +117,32 @@
     email: function () { return cleanEmail(Library.get('email', '')); },
 
     // Grava o e-mail e devolve o que gravou, ou '' (sem gravar) quando não é um e-mail.
+    // Cada e-mail é uma conta: e-mail novo neste aparelho começa vazio (nome, Mornings,
+    // Journal, produtos), e a conta que sai fica guardada em KEY:<e-mail> até o e-mail
+    // dela entrar de novo. Instalar o app é do aparelho e passa de uma conta para a outra.
     setEmail: function (value) {
       var email = cleanEmail(value);
-      if (email) Library.set('email', email);
+      if (!email) return '';
+      var state = read();
+      var current = cleanEmail(state.email);
+      if (current && current !== email) {
+        var next = {};
+        if (store) {
+          try {
+            store.setItem(KEY + ':' + current, JSON.stringify(state));
+            var saved = store.getItem(KEY + ':' + email);
+            if (saved !== null) next = parse(saved);
+            store.removeItem(KEY + ':' + email);
+          } catch (e) {
+            return '';   // sem guardar a conta que sai, não troca: nada dela se perde
+          }
+        }
+        memory = {};
+        if (state.install) next.install = state.install;
+        state = next;
+      }
+      state.email = email;
+      write(state);
       return email;
     },
 

@@ -219,8 +219,11 @@ class Products(BrowserCase):
             with self.subTest(slug):
                 page.goto("/app/")
                 image = shelf.get_by_alt_text(title, exact=True)
+                # capa com loading="lazy" fora da tela nunca decodifica no WebKit: rolar até ela primeiro
+                image.scroll_into_view_if_needed()
                 self.assertGreater(image.evaluate("img => img.decode().then(() => img.naturalWidth)"), 0)
-                shelf.get_by_role("link", name=title, exact=True).click()
+                # o nome do link junta a capa e o "Open" do cartão
+                shelf.get_by_role("link", name=re.compile("^" + re.escape(title))).click()
                 expect(page).to_have_url(re.compile(re.escape(f"/app/p/{slug}/") + "$"))
                 expect(page.get_by_role("heading", level=1)).to_have_text(title)
 

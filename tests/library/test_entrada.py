@@ -268,6 +268,45 @@ class EmailENome(BrowserCase):
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
         self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
 
+    def test_any_email_enters_even_one_with_a_typo(self):
+        # dono, 04/12/2026: a compra ainda não é conferida, qualquer e-mail abre a Library
+        page = self.new_page()
+        page.goto("/app/")
+        page.get_by_label("What is your email?").fill("mary@gmail")
+        page.get_by_label("What is your first name?").fill("Mary")
+        page.get_by_role("button", name="Open my library").click()
+        skip_install(page)
+        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Mary"))
+        self.assertEqual(page.evaluate("() => Library.email()"), "mary@gmail")
+
+    def test_each_email_is_its_own_account_on_the_same_phone(self):
+        page = self.new_page()
+
+        def enter(address, email, name):
+            page.goto(address)
+            page.get_by_label("What is your email?").fill(email)
+            page.get_by_label("What is your first name?").fill(name)
+            page.get_by_role("button", name="Open my library").click()
+
+        enter("/app/", "maria@example.com", "Maria")
+        skip_install(page)
+        page.evaluate("() => Library.set('notes', {'kp-practice-d1-a': 'my line'})")
+
+        page.goto("/app/")
+        page.get_by_role("link", name="Use another email").click()
+        expect(page.get_by_label("What is your email?")).to_have_value("")
+        expect(page.get_by_label("What is your first name?")).to_have_value("")
+        enter(page.url, "joe@example.com", "Joe")
+        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Joe"))  # instalar não volta
+        self.assertIsNone(page.evaluate("() => Library.get('notes')"))
+        expect(page.get_by_text("Not Joe?")).to_be_visible()
+
+        enter("/app/welcome/?switch=1", "Maria@Example.com", "Maria")
+        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Maria"))
+        self.assertEqual(page.evaluate("() => Library.get('notes')"), {"kp-practice-d1-a": "my line"})
+        page.goto("/app/p/key-to-prosperity/practice/")
+        expect(page.locator('[data-note="kp-practice-d1-a"]')).to_have_value("my line")
+
     def test_an_email_in_the_name_box_is_refused(self):
         page = self.new_page()
         page.goto("/app/")
@@ -283,7 +322,7 @@ class EmailENome(BrowserCase):
         page = self.new_page()
         page.goto("/app/")
         page.get_by_label("What is your first name?").fill("Mary")
-        for wrong in ("", "mary", "mary@", "mary@gmail"):
+        for wrong in ("", "mary", "mary@", "@gmail.com", "mary @gmail.com"):
             page.get_by_label("What is your email?").fill(wrong)
             page.get_by_role("button", name="Open my library").click()
             expect(page.get_by_role("alert")).to_contain_text("write your full email")
