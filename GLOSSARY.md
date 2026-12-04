@@ -24,6 +24,10 @@ _Avoid_: clube, Manifestation Club, comunidade
 O lugar onde o comprador abre tudo o que recebeu, em `/app`.
 _Avoid_: entregável, área de membros, app, My Blessings Library antigo
 
+**Conta**:
+O que um e-mail guarda na Library: primeiro nome, Mornings, Journal e o que foi escrito ou marcado nos produtos. Desde 04/12/2026 qualquer e-mail entra (a compra ainda não é conferida). A conta vive só no aparelho: outro e-mail no mesmo celular abre outra conta ("Use another email", no rodapé), e outro aparelho começa vazio.
+_Avoid_: login, cadastro, usuário
+
 **Página de obrigado**:
 Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Um botão abre a Library já com o e-mail e o primeiro nome dele, sem passar pelas caixas da entrada.
 _Avoid_: thank you page, página de sucesso, login

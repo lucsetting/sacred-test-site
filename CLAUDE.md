@@ -6,7 +6,7 @@ O repositório é público. Nunca entram aqui dados de compradores (nomes, e-mai
 
 ## Library
 
-A Library do comprador mora em `app/`: páginas paradas, sem etapa de build e sem dependência. O que o comprador faz (nome, Mornings, Journal, linhas e dias marcados nos produtos) fica guardado só no aparelho dele, por `app/assets/library.js`.
+A Library do comprador mora em `app/`: páginas paradas, sem etapa de build e sem dependência. O que o comprador faz (nome, Mornings, Journal, linhas e dias marcados nos produtos) fica guardado só no aparelho dele, por `app/assets/library.js`. Cada e-mail é uma Conta (qualquer e-mail entra desde 04/12/2026, até a compra ser conferida).
 
 - **Bateria de testes**, da raiz do repositório (uns 2 minutos):
   - `python3 tests/library/run.py` roda tudo, num servidor local.
