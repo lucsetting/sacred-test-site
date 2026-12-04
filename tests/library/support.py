@@ -140,3 +140,21 @@ class BrowserCase(unittest.TestCase):
         page.goto("/app/welcome/")
         page.evaluate("name => Library.setName(name)", name)
         return page
+
+
+def held(page, pattern):
+    """Segura o arquivo pedido até o teste soltar (route.continue_()): a rede lenta do celular.
+
+    Abra a página com page.goto(..., wait_until="commit"); a lista recebe o pedido quando ele chega.
+    """
+    routes = []
+    page.route(pattern, lambda route: routes.append(route))
+    return routes
+
+
+def release(page, routes):
+    """Solta o arquivo segurado por held(), esperando o pedido chegar se ainda não chegou."""
+    while not routes:
+        page.wait_for_timeout(50)
+    routes.pop().continue_()
+    page.unroute_all()  # daqui em diante a rede volta ao normal (recarregar, voltar)

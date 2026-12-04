@@ -28,24 +28,30 @@
   var tracks = Library.get('tracks', {});
   Array.prototype.forEach.call(document.querySelectorAll('input[data-track]'), function (box) {
     var list = box.getAttribute('data-track');
-    box.checked = own(tracks, list) && tracks[list].indexOf(box.value) >= 0;
-    box.addEventListener('change', function () {
+    function keep() {
       var all = Library.get('tracks', {});
       var days = (own(all, list) ? all[list] : []).filter(function (day) { return day !== box.value; });
       if (box.checked) days.push(box.value);
       all[list] = days;
       save('tracks', all);
-    });
+    }
+    // tocado antes de este script rodar (rede lenta): vale o toque, e ele é guardado
+    if (box.checked !== box.defaultChecked) keep();
+    else box.checked = own(tracks, list) && tracks[list].indexOf(box.value) >= 0;
+    box.addEventListener('change', keep);
   });
 
   var notes = Library.get('notes', {});
   Array.prototype.forEach.call(document.querySelectorAll('textarea[data-note]'), function (field) {
     var key = field.getAttribute('data-note');
-    if (own(notes, key)) field.value = notes[key];
-    field.addEventListener('input', function () {
+    function keep() {
       var all = Library.get('notes', {});
       all[key] = field.value;
       save('notes', all);
-    });
+    }
+    // digitado antes de este script rodar (rede lenta): vale o que foi digitado, e é guardado
+    if (field.value !== field.defaultValue) keep();
+    else if (own(notes, key)) field.value = notes[key];
+    field.addEventListener('input', keep);
   });
 })();

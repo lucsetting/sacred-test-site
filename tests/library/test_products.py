@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect
 
-from support import APP, BrowserCase
+from support import APP, BrowserCase, held, release
 
 # produto -> título na capa e na página
 PRODUCTS = {
@@ -277,6 +277,22 @@ class Products(BrowserCase):
         page.get_by_role("button", name="Write my prayers").click()
         expect(prayers).to_have_count(2)
         expect(prayers.nth(1).get_by_role("heading", level=2)).to_have_text("written for Ruth")
+
+    def test_what_is_typed_or_marked_before_the_page_finishes_loading_is_kept(self):
+        # rede lenta: o comprador escreve e marca antes de practice.js chegar, e já tinha uma linha salva
+        page = self.named_page("Maria")
+        page.evaluate("() => Library.set('notes', {'kp-practice-d1-a': 'old line'})")
+        note = page.locator('textarea[data-note="kp-practice-d1-a"]')
+        day = page.locator('input[data-track="kp-practice-21"][value="2"]')
+        slow = held(page, "**/app/assets/practice.js")
+        page.goto("/app/p/key-to-prosperity/practice/", wait_until="commit")
+        note.fill("new line")
+        day.check()
+        release(page, slow)
+        page.wait_for_function("() => (Library.get('notes', {})['kp-practice-d1-a'] === 'new line')")
+        page.reload()
+        expect(note).to_have_value("new line")
+        expect(day).to_be_checked()
 
     def test_written_lines_and_marked_days_stay_on_this_phone_only(self):
         page = self.named_page("Maria")

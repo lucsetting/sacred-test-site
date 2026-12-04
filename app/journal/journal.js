@@ -38,10 +38,14 @@
   var fields = Object.keys(Library.journal.entry(shown));
   var loaded = {}; // o que cada campo tinha ao abrir a página ou ao salvar por último
 
-  function fill() {
+  // keepTyped: ao abrir, o que o comprador já digitou antes de este script rodar (rede
+  // lenta) fica no campo e conta como mexido; nunca é trocado pelo que estava salvo.
+  function fill(keepTyped) {
     var entry = Library.journal.entry(shown);
     fields.forEach(function (field) {
-      form.elements[field].value = loaded[field] = entry[field];
+      var el = form.elements[field];
+      loaded[field] = entry[field];
+      if (!(keepTyped && el.value !== el.defaultValue)) el.value = entry[field];
     });
   }
 
@@ -62,7 +66,7 @@
     return state;
   }
 
-  fill();
+  fill(true);
 
   var past = Library.journal.past();
   var list = document.querySelector('[data-past]');

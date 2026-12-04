@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import expect
 
-from support import BLOCKED_STORAGE, FULL_STORAGE, BrowserCase
+from support import BLOCKED_STORAGE, FULL_STORAGE, BrowserCase, held, release
 
 THANKFUL = "Today I am thankful for…"
 SENTENCE = "The sentence that touched me most is…"
@@ -96,6 +96,18 @@ class Journal(BrowserCase):
         page.goto("/app/journal/")
         expect(past.get_by_text("Your first lines will appear here.")).to_be_visible()
         expect(past.get_by_role("listitem")).to_have_count(0)
+
+    def test_lines_typed_before_the_page_finishes_loading_are_kept_and_saved(self):
+        # rede lenta: o comprador digita antes de o script do Journal chegar
+        page = self.named_page("Maria", now="2026-11-29 08:00")
+        slow = held(page, "**/app/journal/journal.js")
+        page.goto("/app/journal/", wait_until="commit")
+        page.get_by_label(THANKFUL).fill("my daughter's call")
+        release(page, slow)
+        expect(page.locator("[data-today]")).not_to_be_empty()
+        expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
+        self.save(page)
+        expect(page.get_by_text("Saved.")).to_be_visible()
 
     def test_today_card_marks_the_three_lines_done_on_the_day_they_are_written(self):
         page = self.named_page("Maria", now="2026-11-29 08:00")
