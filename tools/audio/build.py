@@ -48,7 +48,9 @@ def silence(seconds, folder, n):
 
 
 def voice(script, folder):
-    """Uma fala por arquivo; a fala de antes e a de depois vão junto para a entonação seguir o fio."""
+    """Uma fala por arquivo, cada uma inteira e sozinha. Mandar a fala de antes e a de depois junto
+    (previous_text/next_text) fazia a voz começar no meio do som e vazar o começo da fala seguinte no fim:
+    um estalo e o silêncio, que no fone soava como o áudio travando."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     said = [value for kind, value in parts(script) if kind == "say"]
@@ -58,8 +60,7 @@ def voice(script, folder):
         out = folder / f"{n:03d}.mp3"
         if out.exists():
             return
-        body = {"text": said[n], "model_id": MODEL, "voice_settings": SETTINGS,
-                "previous_text": " ".join(said[max(0, n - 2):n]), "next_text": " ".join(said[n + 1:n + 3])}
+        body = {"text": said[n], "model_id": MODEL, "voice_settings": SETTINGS}
         request = urllib.request.Request(
             f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}?output_format=mp3_44100_192",
             data=json.dumps(body).encode(), headers={"xi-api-key": key, "Content-Type": "application/json"})
@@ -71,8 +72,18 @@ def voice(script, folder):
     print(f"{folder}: {len(said)} falas")
 
 
+def tail_db(take):
+    """Volume dos últimos 50 ms da fala: som ali é o começo da fala seguinte vazando (soa como travada)."""
+    log = subprocess.run(["ffmpeg", "-sseof", "-0.05", "-i", take, "-af", "volumedetect", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    return float(re.search(r"mean_volume: (-?[\d.]+|-inf) dB", log).group(1).replace("-inf", "-200"))
+
+
 def join(script, voices):
     voices = Path(voices)
+    cut = [take.name for take in sorted(voices.glob("*.mp3")) if tail_db(take) > -45]
+    if cut:
+        sys.exit(f"Falas que terminam com som (apague e rode voice de novo): {', '.join(cut)}")
     sequence, said = [], 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -83,8 +94,9 @@ def join(script, voices):
                 sequence.append(silence(value, tmp, i))
                 continue
             wav = tmp / f"say-{said:03d}.wav"
+            # entrada e saída suaves (15 e 30 ms): a voz da ElevenLabs começa no primeiro instante e daria um estalo
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", voices / f"{said:03d}.mp3", "-ac", "1", "-ar", "44100",
-                            wav], check=True)
+                            "-af", "afade=t=in:d=0.015,areverse,afade=t=in:d=0.03,areverse", wav], check=True)
             sequence.append(wav)
             said += 1
             if i + 1 < len(items) and items[i + 1][0] == "say":
@@ -94,10 +106,19 @@ def join(script, voices):
         listing.write_text("".join(f"file '{f}'\n" for f in sequence))
         out = ROOT / "app" / "assets" / "audio" / (Path(script).stem + ".mp3")
         out.parent.mkdir(parents=True, exist_ok=True)
-        # loudnorm: mesmo volume nos quatro áudios, confortável no fone
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing,
-                        "-af", "loudnorm=I=-19:TP=-2:LRA=11", "-ac", "1", "-ar", "44100", "-b:a", "64k", out],
-                       check=True)
+        # MP3 de taxa variável (-q:a 5): a voz sai com ~78 kb/s (antes 64 fixos) e os silêncios de oração quase não
+        # pesam; o Gnosis caiu de 9,4 para 6,8 MB.
+        # loudnorm em duas passadas, linear: mesmo volume nos quatro áudios, sem o volume subir e descer
+        # depois de cada pausa longa (o que a passada única faz)
+        target = "I=-19:TP=-2:LRA=11"
+        concat = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", listing]
+        log = subprocess.run(concat + ["-af", f"loudnorm={target}:print_format=json", "-f", "null", "-"],
+                             capture_output=True, text=True, check=True).stderr
+        m = json.loads(log[log.rindex("{"):log.rindex("}") + 1])
+        measured = (f"measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
+                    f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
+        subprocess.run(concat[:1] + ["-v", "error"] + concat[1:] + ["-af", f"loudnorm={target}:{measured}",
+                       "-ac", "1", "-ar", "44100", "-q:a", "5", out], check=True)
     seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                     out], capture_output=True, text=True, check=True).stdout)
     print(f"{out.relative_to(ROOT)}: {said} falas, {seconds / 60:.1f} min")

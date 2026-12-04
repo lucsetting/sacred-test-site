@@ -152,6 +152,12 @@
       return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     },
 
+    // Imagem do topo da página inicial: 'welcome' na primeira visita, senão a hora do dia.
+    moment: function (first) {
+      var hour = new Date().getHours();
+      return first ? 'welcome' : hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
+    },
+
     // 'AAAA-MM-DD' -> Date desse dia, na hora local do aparelho.
     date: function (ymd) {
       var parts = String(ymd).split('-');

@@ -19,9 +19,7 @@
 
   function render() {
     var now = new Date();
-    var hour = now.getHours();
-    var next = first && Library.today() === opened ? 'welcome'
-      : hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening';
+    var next = Library.moment(first && Library.today() === opened);
     if (next !== moment) picture.src = '/app/assets/art/jesus-' + next + '.webp';
     moment = next;
     document.querySelector('[data-greeting]').textContent = greetings[moment][0];

@@ -27,7 +27,9 @@
     </header>
     <section class="overflow-hidden rounded-[1.5rem] border border-gold/40 bg-[#0e1430]">
       <div class="relative aspect-[768/480] w-full bg-[#141a3a]">
-        <img alt="" width="768" height="480" class="banner-in h-full w-full object-cover" data-banner/>
+        <img alt="" width="768" height="480" fetchpriority="high" class="banner-in h-full w-full object-cover" data-banner/>
+        <script>/* a imagem do topo começa a baixar já, antes das capas e dos scripts (num 4G fraco ela chegava por último) */
+          document.querySelector('[data-banner]').src = '/app/assets/art/jesus-' + Library.moment(!Library.get('seen')) + '.webp';</script>
         <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0e1430] to-transparent"></div>
         <button type="button" class="absolute bottom-3 right-3 inline-flex min-h-[2.75rem] items-center gap-2 rounded-full border border-gold/70 bg-[#070a1a]/80 px-4 text-base font-semibold text-gold-strong" data-banner-hear><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-2 h-5 w-5" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.364 18.364a9 9 0 0 0 0-12.728"></path></svg> Tap to hear</button>
       </div>
@@ -62,7 +64,7 @@
       <ul class="grid grid-cols-2 gap-4">
         <li>
           <a class="block" href="/app/p/time-to-flourish/">
-          <img src="/app/assets/art/cover-time-to-flourish.webp" alt="Time To Flourish" width="640" height="800" loading="eager" class="w-full rounded-2xl border border-gold/50 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"/>
+          <img src="/app/assets/art/cover-time-to-flourish.webp" alt="Time To Flourish" width="640" height="800" loading="lazy" class="w-full rounded-2xl border border-gold/50 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"/>
           <span class="btn-gold mt-3 w-full !min-h-[2.9rem] text-base">Open</span></a>
         </li>
         <li>
