@@ -273,8 +273,8 @@ class Journey(BrowserCase):
             ("^Faith & Abundance Blueprint", "/app/journey/blueprint/"),
             ("^My morning reminder", "/app/reminder/"),
             ("^My album of promises", "/app/promises/"),
-            ("^The Key to Prosperity", "/app/unlock/key-to-prosperity/"),
-            ("^The Circle", "/app/unlock/manifestation-club/"),
+            ("^The Key to Prosperity", "/app/p/key-to-prosperity/practice/"),
+            ("^The Circle", "/app/p/manifestation-club/alignment/"),
             ("^‹ My library", "/app/"),
         ):
             page.goto(JOURNEY)

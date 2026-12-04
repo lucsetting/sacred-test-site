@@ -11,7 +11,7 @@ O pagamento do Time To Flourish, no valor que o comprador escolhe.
 _Avoid_: preço, compra, ticket
 
 **Family Blessing**:
-Segunda Seed, opcional, que dá uma oração com o primeiro nome de alguém que o comprador ama.
+Oração com o primeiro nome de alguém que o comprador ama, uma para cada nome (até 3). Era uma segunda Seed; desde 04/12/2026 abre para todos na Library.
 _Avoid_: segunda semente, upsell da família
 
 **Circle**:
@@ -36,13 +36,17 @@ _Avoid_: oração, roteiro
 O guia em PDF de 290 páginas (Faith & Abundance Blueprint), com um caminho de 30 dias.
 _Avoid_: e-book, PDF, guia
 
-**Locked product**:
-Um produto da oferta cujo conteúdo ainda não está na Library.
-_Avoid_: upsell, produto bloqueado
+**Product**:
+Cada coisa que a Library entrega, com página própria em `/app/p/<produto>/`: Time To Flourish, Family Blessing, The Key to Prosperity, o Circle, The Miracle Moment, The Gnosis Code e The Abundance Rituals. Desde 04/12/2026 todos abrem para todos (ADR 0002).
+_Avoid_: upsell, Locked product, produto bloqueado
+
+**Item**:
+Uma parte de um Product (guia, áudio, diário, livro de rituais), numa página que se lê no celular e se imprime, em `/app/p/<produto>/<item>/`.
+_Avoid_: módulo, aula, PDF
 
 **Showcase**:
-A página "see what's inside" de um Locked product: mostra o que ele traz, sem entregar o conteúdo.
-_Avoid_: página de venda, unlock, página do upsell
+A antiga página "see what's inside" de um produto trancado. Saiu em 04/12/2026; o endereço dela leva ao Product.
+_Avoid_: página de venda, unlock
 
 ### Journey
 

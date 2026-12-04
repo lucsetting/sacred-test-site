@@ -8,8 +8,9 @@
   var WELCOME = '/app/welcome/';
   var NAME_MAX = 40;
 
-  // Journal e pedido da Seed de volta: o que o comprador escreve nunca vai para a reserva.
-  var PRIVATE = ['journal', 'refund'];
+  // Journal, pedido da Seed de volta, linhas escritas nos produtos e nomes do Family Blessing:
+  // o que o comprador escreve nunca vai para a reserva.
+  var PRIVATE = ['journal', 'refund', 'notes', 'family'];
 
   // O armazenamento local do aparelho, ou null quando o navegador o recusa
   // (tocar nele lança erro, ou nem a primeira gravação entra).
