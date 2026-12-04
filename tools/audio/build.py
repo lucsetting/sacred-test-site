@@ -2,23 +2,32 @@
 """Monta um áudio guiado da Library a partir do roteiro e das falas já geradas.
 
     python3 tools/audio/build.py split <roteiro.txt>            lista as falas (uma por parágrafo), em JSON
+    python3 tools/audio/build.py voice <roteiro.txt> <pasta>    gera <pasta>/NNN.mp3, uma fala por arquivo
+                                                                (ElevenLabs, precisa de ELEVENLABS_API_KEY)
     python3 tools/audio/build.py join <roteiro.txt> <pasta>     junta <pasta>/NNN.mp3 com os silêncios
                                                                 e grava app/assets/audio/<roteiro>.mp3
 
 Roteiro: um parágrafo por fala; uma linha sozinha "[pause N]" é um silêncio de N segundos.
-Entre duas falas seguidas entra um respiro de GAP segundos. A voz é gerada fora daqui
-(Higgsfield, ElevenLabs v4 Turbo, voz "Nora", estabilidade 0.7), uma fala por arquivo.
+Entre duas falas seguidas entra um respiro de GAP segundos.
+
+Voz: a mesma da VSL do /thrive/seed, "Brian - Deep, Resonant and Comforting" da biblioteca da ElevenLabs, no
+modelo Multilingual v2 a 0.9 de velocidade (o que mais se aproximou da VSL na comparação de 04/12/2026).
 """
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GAP, LEAD, TAIL = 1.4, 1.5, 4.0
 PAUSE = re.compile(r"^\[pause (\d+)\]$")
+VOICE, MODEL = "nPczCjzI2devNBz1zQrb", "eleven_multilingual_v2"
+SETTINGS = {"stability": 0.6, "similarity_boost": 0.8, "style": 0.0, "use_speaker_boost": True, "speed": 0.9}
 
 
 def parts(script):
@@ -36,6 +45,30 @@ def silence(seconds, folder, n):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
                     "-t", f"{seconds:.2f}", file], check=True)
     return file
+
+
+def voice(script, folder):
+    """Uma fala por arquivo; a fala de antes e a de depois vão junto para a entonação seguir o fio."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    said = [value for kind, value in parts(script) if kind == "say"]
+    key = os.environ["ELEVENLABS_API_KEY"]
+
+    def one(n):
+        out = folder / f"{n:03d}.mp3"
+        if out.exists():
+            return
+        body = {"text": said[n], "model_id": MODEL, "voice_settings": SETTINGS,
+                "previous_text": " ".join(said[max(0, n - 2):n]), "next_text": " ".join(said[n + 1:n + 3])}
+        request = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}?output_format=mp3_44100_192",
+            data=json.dumps(body).encode(), headers={"xi-api-key": key, "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            out.write_bytes(response.read())
+
+    with ThreadPoolExecutor(4) as pool:  # o plano Creator aceita 5 pedidos ao mesmo tempo
+        list(pool.map(one, range(len(said))))
+    print(f"{folder}: {len(said)} falas")
 
 
 def join(script, voices):
@@ -74,5 +107,7 @@ if __name__ == "__main__":
     command, script = sys.argv[1], sys.argv[2]
     if command == "split":
         print(json.dumps([value for kind, value in parts(script) if kind == "say"], ensure_ascii=False, indent=1))
+    elif command == "voice":
+        voice(script, sys.argv[3])
     else:
         join(script, sys.argv[3])
