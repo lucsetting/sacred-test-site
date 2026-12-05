@@ -1,0 +1,93 @@
+# Trava do checkout da Seed (/thrive/seed/) e da raiz: o botão só sai para o produto 772944 da Digistore, no plano dele,
+# sem código de afiliado; link trocado volta ao oficial e avisa o Nevian (link_tamper).
+# Roda num servidor local, com o Nevian e a VTurb bloqueados (não suja os dados) e sem ir à Digistore:
+#   python3 tests/checkout_guard.py
+import sys, asyncio, json, subprocess, time
+from urllib.parse import urlparse, parse_qs
+from playwright.async_api import async_playwright
+import pathlib
+ROOT, PORT = sys.argv[1] if len(sys.argv) > 1 else str(pathlib.Path(__file__).resolve().parents[1]), 8931
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "-d", ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+B = f"http://127.0.0.1:{PORT}"
+CID = "6b1369cb8471d38b58fe0ba6"
+fails = []
+def check(name, cond, info=""):
+    print(("ok   " if cond else "FAIL ") + name + ("" if cond else "  -> " + str(info)))
+    if not cond: fails.append(name)
+
+async def visit(ctx, url, setup="", act="", wait=800):
+    pg = await ctx.new_page()
+    landed = {}
+    calls = []
+    await pg.expose_function("__rec", lambda a: calls.append(a))
+    async def ck(route):
+        landed["url"] = route.request.url
+        await route.fulfill(status=200, content_type="text/html", body="<p>checkout</p>")
+    await pg.route("**/*checkout-ds24.com/**", ck)
+    await pg.route("**/evil.example/**", ck)
+    await pg.route("https://track.nevian.io/**", lambda r: r.abort())
+    await pg.route("**/*converteai.net/**", lambda r: r.abort())
+    await pg.add_init_script("window.bt=function(){window.__rec([].slice.call(arguments))};" + setup)
+    await pg.goto(url, wait_until="domcontentloaded")
+    await pg.wait_for_timeout(wait)
+    hrefs = await pg.evaluate("[...document.querySelectorAll('a[data-amt],a[data-buy]')].map(a=>a.href)")
+    if act:
+        await pg.evaluate(act)
+        for _ in range(60):
+            if "url" in landed: break
+            await pg.wait_for_timeout(100)
+    await pg.wait_for_timeout(300)
+    bt = calls
+    await pg.close()
+    return landed.get("url"), hrefs, bt
+
+def q(u): return parse_qs(urlparse(u).query, keep_blank_values=True) if u else {}
+
+async def suite(bt_type, dev, tag):
+    b = await bt_type.launch()
+    ctx = await b.new_context(**dev, locale="en-US", timezone_id="America/New_York")
+    S = B + "/thrive/seed/?utm_source=FB&fbclid=abc"
+    click = lambda amt: f"document.querySelector('#seeds a.seed-cta[data-amt=\"{amt}\"]').click()"
+    # a) sem e-mail, link intacto
+    u, h, _ = await visit(ctx, S, act=click("47"))
+    check(f"[{tag}] seed: $47 vai ao plano 1591864", u and urlparse(u).hostname.endswith("checkout-ds24.com") and q(u).get("plan") == ["1591864"], u)
+    # b) link trocado para outro site
+    u, _, bt = await visit(ctx, S, act="var a=document.querySelector('#seeds a.seed-cta[data-amt=\"27\"]'); a.href='https://evil.example/pay?x=1'; a.click()")
+    check(f"[{tag}] seed: link trocado para outro site volta ao oficial $27", u and "/product/772944" in u and q(u).get("plan") == ["1576043"], u)
+    check(f"[{tag}] seed: avisa o Nevian (link_tamper)", any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
+    # c) afiliado colado, cid do Nevian fica
+    u, _, _ = await visit(ctx, S, act=f"var a=document.querySelector('#seeds a.seed-cta[data-amt=\"77\"]'); a.href+='&aff=hacker&cid={CID}'; a.click()")
+    check(f"[{tag}] seed: aff some, cid fica, plano 77", u and "aff" not in q(u) and q(u).get("cid") == [CID] and q(u).get("plan") == ["1591865"], u)
+    # d) outro produto da Digistore
+    u, _, _ = await visit(ctx, S, act="var a=document.querySelector('#seeds a.seed-cta[data-amt=\"100\"]'); a.href='https://www.checkout-ds24.com/product/999999?plan=1591866'; a.click()")
+    check(f"[{tag}] seed: outro produto da Digistore volta ao 772944", u and "/product/772944" in u and q(u).get("plan") == ["1591866"], u)
+    # e) segundo plano colado no fim
+    u, _, _ = await visit(ctx, S, act="var a=document.querySelector('#seeds a.seed-cta[data-amt=\"27\"]'); a.href+='&plan=999'; a.click()")
+    check(f"[{tag}] seed: segundo plano colado é tirado", u and q(u).get("plan") == ["1576043"], u)
+    # f) com e-mail salvo (caminho que espera o cid) e link trocado
+    u, _, _ = await visit(ctx, S, setup="sessionStorage.setItem('ttf_go_email','lead@example.com');", act="var a=document.querySelector('#seeds a.seed-cta[data-amt=\"47\"]'); a.href='https://evil.example/x'; a.click()")
+    check(f"[{tag}] seed com e-mail: oficial $47 + e-mail", u and q(u).get("plan") == ["1591864"] and q(u).get("email") == ["lead@example.com"], u)
+    # g) ?go=27 abre o checkout sozinho
+    u, _, _ = await visit(ctx, B + "/thrive/seed/?go=27", wait=4000)
+    check(f"[{tag}] seed ?go=27 abre o checkout certo", u and q(u).get("plan") == ["1576043"], u)
+    # h) raiz: só UTMs/fbclid entram; aff e plano do endereço ficam de fora
+    u, h, _ = await visit(ctx, B + "/?utm_source=FB&utm_campaign=x%20y&fbclid=abc&aff=hacker&plan=999", act="document.querySelector('a[data-buy]').click()")
+    check(f"[{tag}] raiz: link sem aff nem plano extra", all("aff=" not in x and x.count("plan=") == 1 for x in h) and all("utm_source=FB" in x and "fbclid=abc" in x for x in h), h)
+    check(f"[{tag}] raiz: clique vai ao $27 com UTMs", u and q(u).get("plan") == ["1576043"] and q(u).get("utm_campaign") == ["x y"] and "aff" not in q(u), u)
+    # i) raiz: link trocado na hora
+    u, _, bt = await visit(ctx, B + "/?utm_source=FB", act=f"var a=document.querySelector('a[data-buy]'); a.href='https://evil.example/pay?cid={CID}'; a.click()")
+    check(f"[{tag}] raiz: link trocado volta ao oficial, cid fica", u and "/product/772944" in u and q(u).get("cid") == [CID] and q(u).get("utm_source") == ["FB"], u)
+    check(f"[{tag}] raiz: avisa o Nevian (link_tamper)", any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
+    await b.close()
+
+async def main():
+    async with async_playwright() as p:
+        await suite(p.webkit, p.devices["iPhone 15 Pro"], "iphone")
+        await suite(p.chromium, p.devices["Pixel 7"], "android")
+try:
+    asyncio.run(main())
+finally:
+    srv.terminate()
+print("\nFALHAS:", fails if fails else "nenhuma")
+sys.exit(1 if fails else 0)

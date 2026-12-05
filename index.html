@@ -171,8 +171,26 @@
   <p>This site is not a part of the Facebook website or Facebook Inc. Additionally, this site is NOT endorsed by Facebook in any way. FACEBOOK is a trademark of FACEBOOK, Inc.</p>
 </footer>
 <script>
-  // leva as UTMs/fbclid do anúncio para o checkout de $27
-  document.querySelectorAll('a[data-buy]').forEach(function (a) { if (location.search) a.href += '&' + location.search.slice(1); });
+  // leva as UTMs/fbclid do anúncio para o checkout de $27, e só elas: copiar o endereço inteiro deixava qualquer link
+  // com ?aff=<afiliado> entrar no checkout (04/12/2026)
+  var OK = 'https://checkout-ds24.com/product/772944?plan=1576043&hide_plans', TRACK = /^(utm_[a-z]+|fbclid|gclid|ttclid|src|sck)$/;
+  // o cid é o que o Nevian põe no link para casar a venda com o clique: fica, se tiver a forma dele
+  function buyUrl(u) {
+    var out = OK, cid = u && u.searchParams.get('cid');
+    new URLSearchParams(location.search).forEach(function (v, k) { if (TRACK.test(k)) out += '&' + k + '=' + encodeURIComponent(v); });
+    return out + (/^[0-9a-f]{24}$/.test(cid || '') ? '&cid=' + cid : '');
+  }
+  function parse(h) { try { return new URL(h); } catch (e) { return null; } }
+  document.querySelectorAll('a[data-buy]').forEach(function (a) {
+    a.href = buyUrl(parse(a.href));
+    // trava: na hora do clique o link tem que ser o nosso produto (772944, plano de $27) sem afiliado; senão volta o oficial
+    a.addEventListener('click', function () {
+      var u = parse(a.href);
+      if (u && /(^|\.)checkout-ds24\.com$/.test(u.hostname) && u.pathname === '/product/772944' && u.searchParams.getAll('plan').join() === '1576043' && !u.searchParams.has('aff')) return;
+      try { window.bt && window.bt('event', 'link_tamper', { to: u ? u.hostname + u.pathname : 'invalid' }); } catch (e) {}
+      a.href = buyUrl(u);
+    });
+  });
 </script>
 </body>
 </html>

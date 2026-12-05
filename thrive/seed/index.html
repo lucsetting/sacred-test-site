@@ -801,6 +801,17 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
     if (marcaOrigem && !new RegExp('[?&]' + kE + '=').test(url)) url = addParam(url, kE, marcaOrigem);
     return prefillEmail ? addParam(url, 'email', prefillEmail) : url;
   }
+  // Trava do checkout (04/12/2026): o botão só sai para o nosso produto da Digistore (772944, plano do botão), sem
+  // código de afiliado. Se um script de fora ou uma extensão trocou o link, volta o oficial e avisa o Nevian (link_tamper).
+  // ponytail: pega quem reescreve o href; um script que troca a própria página inteira passa por cima de qualquer trava.
+  function guard(b, amt){
+    var ok = seedLinks[amt], u = null;
+    try { u = new URL(b.href); } catch (e) {}
+    if (u && /(^|\.)checkout-ds24\.com$/.test(u.hostname) && u.pathname === '/product/772944' && u.searchParams.getAll('plan').join() === new URL(ok).searchParams.get('plan') && !u.searchParams.has('aff')) return b.href;
+    try { window.bt && window.bt('event', 'link_tamper', { to: u ? u.hostname + u.pathname + (u.searchParams.has('aff') ? '?aff' : '') : 'invalid' }); } catch (e) {}
+    var cid = u && u.searchParams.get('cid');
+    return b.href = /^[0-9a-f]{24}$/.test(cid || '') ? addParam(ok, 'cid', cid) : ok;
+  }
   $('seeds').innerHTML = ["27","47","77","100"].map(a =>
     '<div class="seed-block">'+
       '<a id="begin_checkout" class="seed-card" data-amt="'+a+'" href="'+seedLinks[a]+'"><img src="'+seedImgs[a]+'" alt="Seed of Faith - $'+a+'" width="900" height="900" loading="lazy"></a>'+
@@ -819,6 +830,7 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
   document.querySelectorAll('[data-amt]').forEach(b=>{
     b.addEventListener('click', (e)=>{
       const amt = b.getAttribute('data-amt');
+      guard(b, amt);
       // quiz_ms = em que ponto do vídeo a pessoa clicou (barras de clique na curva de retenção).
       // Só com o vídeo tocando COM SOM: na prévia muda o tempo fica em loop de 0 a 30 s e não é
       // um ponto assistido (quem volta com a página já revelada clica sem ligar o som).
@@ -829,7 +841,7 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
       e.preventDefault();
       const t0 = Date.now();
       (function go(){
-        if(/[?&](sck|cid)=/.test(b.href) || Date.now() - t0 >= 400) (window.__ttfEmb ? window.top : window).location.href = withPrefill(b.href);
+        if(/[?&](sck|cid)=/.test(b.href) || Date.now() - t0 >= 400) (window.__ttfEmb ? window.top : window).location.href = withPrefill(guard(b, amt));
         else setTimeout(go, 20);
       })();
     });
