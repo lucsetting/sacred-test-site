@@ -1569,7 +1569,7 @@ Library.refundFlow = {
       {
        "value": "login_link",
        "label": "Send me the link to my library again",
-       "reply": "We will. It comes by email within 2 business days: tap the link in it and you are in."
+       "reply": "We will. It comes by email within 2 business days. Want in sooner? On the sign-in screen, type your email and tap \"Forgot password?\" for a new link right away."
       },
       {
        "value": "install",
