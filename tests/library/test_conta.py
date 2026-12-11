@@ -163,6 +163,7 @@ class Conta(BrowserCase):
         footer.get_by_role("button", name="Sign out").click()
 
         expect(page).to_have_url(base_url() + "/app/welcome/")
+        page.wait_for_load_state()  # o endereço muda antes de o library.js da entrada carregar
         self.assertIsNone(page.evaluate("() => Library.session()"))
         for kept in ("my daughter's call", "Maria", "maria@example.com", "access-", "refresh-"):
             self.assertFalse(self.phone_keeps(page, kept), kept)
