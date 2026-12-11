@@ -1202,6 +1202,8 @@ async function submitEmail(){
   qz('email_submit', { quiz_answer: userEmail.split('@')[1].slice(0, 60), quiz_ms: Date.now() - qzShownAt });
   gotoOffer();
 }
+// o Lead (nome e e-mail) fica guardado pela função sacred-lead do Golden Tool, no Supabase; o resto do corpo é descartado lá
+const LEAD_URL = 'https://rlnfpgbtlrnitbulvwkh.supabase.co/functions/v1/sacred-lead';
 function sendLead(){
   let tracking = {};
   try { tracking = JSON.parse(localStorage.getItem('pf_tracking') || '{}'); } catch(e){}
@@ -1214,8 +1216,8 @@ function sendLead(){
     lang: navigator.language || "", tz: tz, page: location.pathname,
   });
   // text/plain beacon: no preflight, and it survives the navigation to /seed
-  try { if(navigator.sendBeacon && navigator.sendBeacon('/api/ttf-lead', payload)) return; } catch(e){}
-  try { fetch('/api/ttf-lead', { method:'POST', body:payload, keepalive:true, headers:{ 'Content-Type':'text/plain' } }); } catch(e){}
+  try { if(navigator.sendBeacon && navigator.sendBeacon(LEAD_URL, payload)) return; } catch(e){}
+  try { fetch(LEAD_URL, { method:'POST', body:payload, keepalive:true, headers:{ 'Content-Type':'text/plain' } }); } catch(e){}
 }
 
 

@@ -81,10 +81,41 @@ async def suite(bt_type, dev, tag):
     check(f"[{tag}] raiz: avisa o Nevian (link_tamper)", any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
     await b.close()
 
+# Lead (/thrive): o nome e o e-mail vão para a função sacred-lead do Golden Tool. Nada sai para o Supabase de verdade.
+LEAD_URL = "https://rlnfpgbtlrnitbulvwkh.supabase.co/functions/v1/sacred-lead"
+async def thrive_lead(bt_type, dev, tag):
+    b = await bt_type.launch()
+    ctx = await b.new_context(**dev, locale="en-US", timezone_id="America/New_York")
+    sent = []  # (endereço, corpo) de cada envio do Lead, para a função ou para o endereço antigo
+    async def lead(route):
+        sent.append((route.request.url, route.request.post_data))
+        await route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
+    await ctx.route("**/*.supabase.co/**", lead)
+    await ctx.route("**/api/ttf-lead", lead)
+    await ctx.route("https://track.nevian.io/**", lambda r: r.abort())
+    await ctx.route("**/*converteai.net/**", lambda r: r.abort())
+    pg = await ctx.new_page()
+    await pg.goto(B + "/thrive/?utm_source=FB", wait_until="domcontentloaded")
+    await pg.wait_for_timeout(800)
+    # nome na entrada, e-mail na etapa do e-mail (os botões de verdade da página)
+    await pg.evaluate("$('nameInput').value='Ann'; $('startBtn').click(); showEmailStep(); $('emailInput').value='Lead@Example.com'; $('emailBtn').click()")
+    for _ in range(50):
+        if sent: break
+        await pg.wait_for_timeout(100)
+    await pg.wait_for_timeout(300)
+    body = {}
+    try: body = json.loads(sent[0][1] or "{}") if sent else {}
+    except ValueError: pass
+    check(f"[{tag}] thrive: o Lead vai uma vez, para a função sacred-lead", [u for u, _ in sent] == [LEAD_URL], sent)
+    check(f"[{tag}] thrive: leva o nome e o e-mail", body.get("name") == "Ann" and body.get("email") == "lead@example.com", body)
+    await b.close()
+
 async def main():
     async with async_playwright() as p:
         await suite(p.webkit, p.devices["iPhone 15 Pro"], "iphone")
         await suite(p.chromium, p.devices["Pixel 7"], "android")
+        await thrive_lead(p.webkit, p.devices["iPhone 15 Pro"], "iphone")
+        await thrive_lead(p.chromium, p.devices["Pixel 7"], "android")
 try:
     asyncio.run(main())
 finally:
