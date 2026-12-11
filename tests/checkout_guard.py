@@ -1,6 +1,7 @@
 # Trava do checkout da Seed (/thrive/seed/) e da raiz: o botão só sai para o produto 772944 da Digistore, no plano dele,
 # sem código de afiliado; link trocado volta ao oficial e avisa o Nevian (link_tamper).
-# Roda num servidor local, com o Nevian e a VTurb bloqueados (não suja os dados) e sem ir à Digistore:
+# E o Lead da /thrive (thrive_lead): o nome e o e-mail vão uma vez para a função sacred-lead do Golden Tool.
+# Roda num servidor local, com o Nevian e a VTurb bloqueados (não suja os dados), sem ir à Digistore nem ao Supabase:
 #   python3 tests/checkout_guard.py
 import sys, asyncio, json, subprocess, time
 from urllib.parse import urlparse, parse_qs
@@ -112,11 +113,11 @@ async def thrive_lead(bt_type, dev, tag):
     b = await bt_type.launch()
     ctx = await b.new_context(**dev, locale="en-US", timezone_id="America/New_York")
     sent = []  # (endereço, corpo) de cada envio do Lead, para a função ou para o endereço antigo
-    async def lead(route):
+    async def record_lead(route):
         sent.append((route.request.url, route.request.post_data))
         await route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
-    await ctx.route("**/*.supabase.co/**", lead)
-    await ctx.route("**/api/ttf-lead", lead)
+    await ctx.route("**/*.supabase.co/**", record_lead)
+    await ctx.route("**/api/ttf-lead", record_lead)
     await ctx.route("https://track.nevian.io/**", lambda r: r.abort())
     await ctx.route("**/*converteai.net/**", lambda r: r.abort())
     pg = await ctx.new_page()

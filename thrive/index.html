@@ -1202,7 +1202,7 @@ async function submitEmail(){
   qz('email_submit', { quiz_answer: userEmail.split('@')[1].slice(0, 60), quiz_ms: Date.now() - qzShownAt });
   gotoOffer();
 }
-// o Lead (nome e e-mail) fica guardado pela função sacred-lead do Golden Tool, no Supabase; o resto do corpo é descartado lá
+// the Lead (name and email) is saved by Golden Tool's sacred-lead function on Supabase; it drops the rest of the body
 const LEAD_URL = 'https://rlnfpgbtlrnitbulvwkh.supabase.co/functions/v1/sacred-lead';
 function sendLead(){
   let tracking = {};
