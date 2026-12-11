@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect
 
-from support import BLOCKED_STORAGE, FULL_STORAGE, SUPPORT_EMAIL, BrowserCase, library_pages
+from support import FULL_STORAGE, SUPPORT_EMAIL, BrowserCase, library_pages
 
 SKIP = "Skip the questions and send my request"
 REFUND = "I still want my seed returned"
@@ -559,28 +559,3 @@ class Ajuda(BrowserCase):
         self.assertIn("Questions answered: 1 of 36 (skipped the rest)", body)
         self.assertIn("which_products: I am not sure", body)
         expect(warning).to_have_count(0)  # o pedido já está escrito: não há mais o que perder
-
-    def test_with_storage_blocked_the_answers_stay_out_of_the_tab_and_the_request_still_ends_in_an_email(self):
-        self.context.add_init_script(BLOCKED_STORAGE)
-        page = self.new_page()
-        page.emulate_media(reduced_motion="reduce")
-        page.add_init_script(PHONE)
-        page.goto("/app/refund/")
-        page.get_by_label("What is your email?").fill("maria@example.com")
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
-        page.get_by_role("link", name="Skip for now").click()
-        tab = "() => window.name"  # o que o próximo site aberto nesta aba conseguiria ler
-        before = page.evaluate(tab)
-
-        page.get_by_role("button", name="Begin the questions").click()
-        page.get_by_role("button", name="I am not sure").click()
-        expect(page.get_by_role("alert")).to_have_text(NOT_KEPT)
-        page.get_by_role("button", name=SKIP).click()
-        page.get_by_label(BOUGHT_WITH).fill("maria.buyer@example.com")
-        page.get_by_label(ANYTHING).fill("Please stop the Circle too.")
-        page.get_by_role("button", name="Send it").click()
-
-        expect(page.get_by_role("heading", level=1)).to_have_text("Your request is ready to send")
-        self.assertIn("which_products: I am not sure", email_of(self.email_opened(page))[2])
-        self.assertEqual(page.evaluate(tab), before)

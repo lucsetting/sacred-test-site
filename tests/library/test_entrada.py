@@ -1,31 +1,27 @@
-"""Entrar na Library pelo link e dizer o primeiro nome (ticket 2)."""
+"""Entrar na Library (ticket 2; desde o ticket 33, pela sessão: o Link de senha e o nome da compra)."""
 import re
 from urllib.parse import quote
 
 from playwright.sync_api import expect
 
-from support import BLOCKED_STORAGE, FULL_STORAGE, SUPPORT_EMAIL, BrowserCase, base_url, library_pages
+from support import FULL_STORAGE, SUPPORT_EMAIL, BrowserCase, base_url, library_pages
 
 
 def skip_install(page):
-    """Na primeira vez, depois do nome, o caminho passa uma vez pelo passo a passo de instalar (ticket 9)."""
+    """Na primeira vez, depois de entrar, o caminho passa uma vez pelo passo a passo de instalar (ticket 9)."""
     page.get_by_role("link", name="Skip for now").click()
 
 
 class Entrada(BrowserCase):
-    def test_first_visit_asks_the_first_name_then_greets_by_it(self):
-        page = self.new_page(now="2026-11-29 09:00")
-        page.goto("/app/")
-
-        page.get_by_label("What is your email?").fill("maria@example.com")
-
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
+    def test_first_visit_by_the_password_link_greets_by_the_name_from_the_purchase(self):
+        page = self.open_password_link("Maria", "maria@example.com", now="2026-11-29 09:00")
+        self.create_password(page)
         skip_install(page)
 
         expect(page).to_have_url(re.compile(r"/app/$"))
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         expect(page.get_by_text("Sunday, November 29")).to_be_visible()
+        self.assertEqual(page.evaluate("() => Library.email()"), "maria@example.com")
 
     def test_next_visit_on_the_same_phone_goes_straight_in(self):
         self.named_page("Maria", now="2026-11-29 09:00").close()
@@ -50,7 +46,7 @@ class Entrada(BrowserCase):
         page.goto("/app/")
         expect(page.get_by_role("heading", level=1)).to_have_text("Good evening, Maria.")
 
-    def test_direct_link_to_any_page_asks_the_name_and_comes_back(self):
+    def test_direct_link_to_any_page_without_a_session_goes_to_the_entry_and_comes_back(self):
         for address in library_pages():
             if address == "/app/welcome/":
                 continue
@@ -58,11 +54,12 @@ class Entrada(BrowserCase):
                 self.new_device()
                 page = self.new_page()
                 page.goto(address + "?from=link")
+                expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
+                entry = page.url
+                page.close()
 
-                page.get_by_label("What is your email?").fill("maria@example.com")
-
-                page.get_by_label("What is your first name?").fill("Maria")
-                page.get_by_role("button", name="Open my library").click()
+                page = self.open_password_link(address=entry)
+                self.create_password(page)
                 if address != "/app/welcome/install/":  # quem abriu o próprio passo a passo já está nele
                     skip_install(page)
 
@@ -107,26 +104,16 @@ class Entrada(BrowserCase):
         for target in outside:
             with self.subTest(target):
                 self.new_device()
-                page = self.new_page()
-                page.goto("/app/welcome/?next=" + quote(target, safe=""))
-
-                page.get_by_label("What is your email?").fill("maria@example.com")
-
-                page.get_by_label("What is your first name?").fill("Maria")
-                page.get_by_role("button", name="Open my library").click()
+                page = self.open_password_link(address="/app/welcome/?next=" + quote(target, safe=""))
+                self.create_password(page)
                 skip_install(page)
 
                 expect(page).to_have_url(base_url() + "/app/")
 
     def test_name_is_written_as_plain_text(self):
-        page = self.new_page()
-        page.goto("/app/")
         typed = '<img src=x onerror="document.title=1"><b>Ana</b>'
-
-        page.get_by_label("What is your email?").fill("maria@example.com")
-
-        page.get_by_label("What is your first name?").fill(typed)
-        page.get_by_role("button", name="Open my library").click()
+        page = self.open_password_link(typed)  # o nome que veio da compra
+        self.create_password(page)
         skip_install(page)
 
         heading = page.get_by_role("heading", level=1)
@@ -146,8 +133,11 @@ class Entrada(BrowserCase):
             enter.click()
             expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
 
-        field.fill("  Mary   Ann  ")
-        enter.click()
+        page.close()
+
+        # o nome da compra chega com espaços sobrando
+        page = self.open_password_link("  Mary   Ann  ")
+        self.create_password(page)
         skip_install(page)
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary Ann.")
 
@@ -164,21 +154,6 @@ class Entrada(BrowserCase):
         family = "el => getComputedStyle(el).fontFamily"
         self.assertRegex(page.get_by_role("heading", level=1).evaluate(family), r'^"?Playfair Display')
         self.assertRegex(page.locator("body").evaluate(family), r'^"?Inter')
-
-    def test_library_works_when_the_browser_blocks_storage(self):
-        self.context.add_init_script(BLOCKED_STORAGE)
-        page = self.new_page()
-        page.goto("/app/")
-
-        page.get_by_label("What is your email?").fill("maria@example.com")
-
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
-        skip_install(page)
-
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
-        page.goto("/app/")
-        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
 
     def test_what_a_page_saves_is_still_there_after_closing_and_reopening(self):
         page = self.named_page("Maria")
@@ -211,30 +186,31 @@ class Entrada(BrowserCase):
         self.assertEqual(page.evaluate("() => Library.get('example', 'never kept')"), "never kept")
         self.assertEqual(page.evaluate("() => Library.name()"), "Maria")
 
-    def test_another_site_cannot_plant_a_name_or_a_journal_through_the_tab(self):
+    def test_another_site_cannot_plant_a_name_a_journal_or_a_session_through_the_tab(self):
+        self.supabase.buyer("maria@example.com", "Maria")
         page = self.new_page(now="2026-11-30 09:00")
-        page.goto("/favicon.ico")
+        page.goto("/app/assets/icons/favicon.png")  # (o .ico, com o Supabase de mentira ligado, o Playwright não abre)
         # o que outro site deixaria na aba antes de mandar o comprador para a Library
         page.evaluate(
             """() => {
+                const session = { email: 'planted@example.com', access_token: 'a', refresh_token: 'r', expires_at: 4e9 };
                 window.name = 'sacredtest:library:v1' + JSON.stringify({
-                    name: 'Planted', journal: { '2026-11-29': { thankful: 'a planted line' } },
+                    name: 'Planted', journal: { '2026-11-29': { thankful: 'a planted line' } }, session,
                 });
             }"""
         )
         page.goto("/app/")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))  # a sessão plantada não abre nada
 
-        page.get_by_label("What is your email?").fill("maria@example.com")
-
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
+        page.goto(f"/app/welcome/#link={self.supabase.link('maria@example.com')}")
+        self.create_password(page)
         skip_install(page)
         expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         page.goto("/app/journal/")
         expect(page.get_by_text("Your first lines will appear here.")).to_be_visible()
         expect(page.get_by_text("a planted line")).to_have_count(0)
 
-    def test_a_tampered_state_asks_the_name_again_and_keeps_it(self):
+    def test_a_tampered_state_goes_to_the_entry_and_the_password_link_brings_it_back(self):
         for tampered in ("[]", '"words"', "7", "null", "{broken"):
             with self.subTest(tampered):
                 self.new_device()
@@ -243,11 +219,10 @@ class Entrada(BrowserCase):
                     "value => Object.keys(localStorage).forEach(key => localStorage.setItem(key, value))", tampered
                 )
                 page.goto("/app/")
+                expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
 
-                page.get_by_label("What is your email?").fill("maria@example.com")
-
-                page.get_by_label("What is your first name?").fill("Maria")
-                page.get_by_role("button", name="Open my library").click()
+                page.goto(f"/app/welcome/#link={self.supabase.link('maria@example.com')}")
+                self.create_password(page)
                 skip_install(page)
                 expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
                 page.goto("/app/")
@@ -255,57 +230,8 @@ class Entrada(BrowserCase):
 
 
 class EmailENome(BrowserCase):
-    """Entrada com e-mail e primeiro nome; o Script nunca sai com o e-mail no lugar do nome."""
-
-    def test_welcome_asks_email_and_first_name_and_keeps_both(self):
-        page = self.new_page(now="2026-11-29 09:00")
-        page.goto("/app/")
-        page.get_by_label("What is your email?").fill("  Mary@Example.com ")
-        page.get_by_label("What is your first name?").fill("Mary")
-        page.get_by_role("button", name="Open my library").click()
-        skip_install(page)
-
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
-        self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
-
-    def test_any_email_enters_even_one_with_a_typo(self):
-        # dono, 04/12/2026: a compra ainda não é conferida, qualquer e-mail abre a Library
-        page = self.new_page()
-        page.goto("/app/")
-        page.get_by_label("What is your email?").fill("mary@gmail")
-        page.get_by_label("What is your first name?").fill("Mary")
-        page.get_by_role("button", name="Open my library").click()
-        skip_install(page)
-        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Mary"))
-        self.assertEqual(page.evaluate("() => Library.email()"), "mary@gmail")
-
-    def test_each_email_is_its_own_account_on_the_same_phone(self):
-        page = self.new_page()
-
-        def enter(address, email, name):
-            page.goto(address)
-            page.get_by_label("What is your email?").fill(email)
-            page.get_by_label("What is your first name?").fill(name)
-            page.get_by_role("button", name="Open my library").click()
-
-        enter("/app/", "maria@example.com", "Maria")
-        skip_install(page)
-        page.evaluate("() => Library.set('notes', {'kp-practice-d1-a': 'my line'})")
-
-        page.goto("/app/")
-        page.get_by_role("link", name="Use another email").click()
-        expect(page.get_by_label("What is your email?")).to_have_value("")
-        expect(page.get_by_label("What is your first name?")).to_have_value("")
-        enter(page.url, "joe@example.com", "Joe")
-        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Joe"))  # instalar não volta
-        self.assertIsNone(page.evaluate("() => Library.get('notes')"))
-        expect(page.get_by_text("Not Joe?")).to_be_visible()
-
-        enter("/app/welcome/?switch=1", "Maria@Example.com", "Maria")
-        expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Maria"))
-        self.assertEqual(page.evaluate("() => Library.get('notes')"), {"kp-practice-d1-a": "my line"})
-        page.goto("/app/p/key-to-prosperity/practice/")
-        expect(page.locator('[data-note="kp-practice-d1-a"]')).to_have_value("my line")
+    """As caixas antigas de e-mail e primeiro nome, que o ticket 27 troca pela entrada com senha.
+    Sem sessão elas não abrem a Library; o Script nunca sai com o e-mail no lugar do nome."""
 
     def test_an_email_in_the_name_box_is_refused(self):
         page = self.new_page()
@@ -336,13 +262,13 @@ class EmailENome(BrowserCase):
         expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
         expect(page.get_by_label("What is your first name?")).to_have_value("")
 
-    def test_thank_you_link_enters_without_the_boxes(self):
+    def test_old_link_with_name_and_email_stops_at_the_entry_without_a_session(self):
         page = self.new_page(now="2026-11-29 09:00")
         page.goto("/app/welcome/#name=Mary&email=mary%40example.com")
-        skip_install(page)
 
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
-        self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
+        expect(page.get_by_label("What is your email?")).to_have_value("mary@example.com")
+        self.assertIsNone(page.evaluate("() => Library.session()"))
         self.assertNotIn("mary", page.url)
 
     def test_thank_you_link_with_an_email_as_name_stops_at_the_boxes(self):
@@ -353,7 +279,8 @@ class EmailENome(BrowserCase):
 
 
 class PaginaDeObrigado(BrowserCase):
-    """thesacredtest.com/thank-you/: depois da compra, um botão que abre a Library já com o nome."""
+    """thesacredtest.com/thank-you/: depois da compra, um botão para a Library já com o nome.
+    Sem sessão ele para na entrada; o ticket 27 faz a página mandar abrir o E-mail da Library."""
 
     def test_buyer_from_the_quiz_opens_the_library_with_one_tap(self):
         page = self.new_page(now="2026-11-29 09:00")
@@ -365,16 +292,16 @@ class PaginaDeObrigado(BrowserCase):
         expect(page.get_by_label("Your email")).to_be_hidden()
         expect(page.get_by_label("Your first name")).to_be_hidden()
         page.get_by_role("button", name="Open My Library").click()
-        skip_install(page)
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))  # sem sessão, a entrada (o ticket 27 troca esta página)
+        expect(page.get_by_label("What is your email?")).to_have_value("mary@example.com")
 
     def test_checkout_full_name_in_the_link_becomes_the_first_name(self):
         page = self.new_page(now="2026-11-29 09:00")
         page.goto("/thank-you/?name=Mary%20Smith&email=MARY%40example.com")
         expect(page.get_by_role("heading", level=1)).to_have_text("Thank you, Mary!")
         page.get_by_role("button", name="Open My Library").click()
-        skip_install(page)
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))  # sem sessão, a entrada (o ticket 27 troca esta página)
+        expect(page.get_by_label("What is your email?")).to_have_value("mary@example.com")
         self.assertEqual(page.evaluate("() => Library.email()"), "mary@example.com")
 
     def test_unknown_buyer_fills_the_two_boxes_and_the_name_box_refuses_an_email(self):
@@ -388,5 +315,5 @@ class PaginaDeObrigado(BrowserCase):
 
         page.get_by_label("Your first name").fill("Mary")
         page.get_by_role("button", name="Open My Library").click()
-        skip_install(page)
-        expect(page.get_by_role("heading", level=1)).to_have_text("Welcome, Mary.")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))  # sem sessão, a entrada (o ticket 27 troca esta página)
+        expect(page.get_by_label("What is your email?")).to_have_value("mary@example.com")

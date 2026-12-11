@@ -1,12 +1,18 @@
 /* Estado da Library. Único lugar que toca o armazenamento do navegador:
-   uma chave só, guardando um JSON. As páginas leem e gravam por window.Library.
-   Carregado no <head>, antes de a página pintar. */
+   uma chave guardando um JSON com o estado, outra com a sessão do Supabase Auth.
+   As páginas leem e gravam por window.Library. Carregado no <head>, antes de a
+   página pintar: sem sessão, a página leva à entrada (ADR 0004). */
 (function () {
   'use strict';
 
   var KEY = 'sacredtest:library:v1';
+  var SESSION = 'sacredtest:session:v1';
   var WELCOME = '/app/welcome/';
   var NAME_MAX = 40;
+  // Supabase do Golden Tool, onde ficam as Contas. A chave pública (publishable) pode estar no código.
+  var SUPABASE = 'https://rlnfpgbtlrnitbulvwkh.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_m1nHvu7TK4Eb3RnOGNVOoA_1PpXKeOy';
+  var here = location.pathname.replace(/index\.html$/, '');
 
   // Journal, pedido da Seed de volta, linhas escritas nos produtos e nomes do Family Blessing:
   // o que o comprador escreve nunca vai para a reserva.
@@ -85,6 +91,97 @@
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
+  // A sessão do Supabase Auth: { email, access_token, refresh_token, expires_at (segundos) }. Fica no
+  // armazenamento do aparelho; sem ele, só na memória desta página, nunca na reserva (window.name):
+  // quem tem a sessão abre a Conta.
+  var sessionMemory = null;
+
+  function readSession() {
+    var session = sessionMemory;
+    if (store) {
+      try { session = parse(store.getItem(SESSION)); } catch (e) { session = null; }
+    }
+    return session && typeof session.access_token === 'string' && typeof session.refresh_token === 'string' &&
+      typeof session.expires_at === 'number' && cleanEmail(session.email) ? session : null;
+  }
+
+  // Devolve true só quando o aparelho guardou de verdade.
+  function writeSession(session) {
+    sessionMemory = session;
+    if (!store) return false;
+    try {
+      if (session) store.setItem(SESSION, JSON.stringify(session));
+      else store.removeItem(SESSION);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function failure(status, error) {
+    var e = new Error('supabase ' + status);
+    e.status = status;   // 0: sem internet
+    e.error = error;     // o motivo que a função da conta deu, ex.: 'used'
+    return e;
+  }
+
+  // Um pedido ao Supabase. Resolve com o JSON da resposta; rejeita com failure().
+  function call(path, options) {
+    return fetch(SUPABASE + path, options).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (res.ok) return data;
+        throw failure(res.status, data && data.error);
+      });
+    }, function () {
+      throw failure(0);
+    });
+  }
+
+  // Pede uma sessão ao Auth (grant: 'password' ou 'refresh_token'). A validade conta pelo relógio do
+  // aparelho, que pode estar errado: por isso expires_in, não expires_at.
+  function grant(type, body) {
+    return call('/auth/v1/token?grant_type=' + type, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (data) {
+      return {
+        email: cleanEmail(data && data.user && data.user.email),
+        access_token: data && data.access_token,
+        refresh_token: data && data.refresh_token,
+        expires_at: Date.now() / 1000 + Number(data && data.expires_in)
+      };
+    });
+  }
+
+  // Sem sessão a página não abre: vai para a entrada e volta depois para cá.
+  function leave() {
+    if (here === WELCOME) return;
+    document.documentElement.style.display = 'none';
+    location.replace(WELCOME + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+  }
+
+  // Renova a sessão uma vez só, mesmo pedida por dois lugares ao mesmo tempo. O servidor recusou
+  // (sessão encerrada, senha trocada): a sessão sai e a página leva à entrada. Sem internet, fica.
+  var renewing = null;
+  function renew(session) {
+    if (!renewing) {
+      renewing = grant('refresh_token', { refresh_token: session.refresh_token }).then(function (fresh) {
+        renewing = null;
+        writeSession(fresh);
+        return fresh;
+      }, function (e) {
+        renewing = null;
+        if (e.status === 400 || e.status === 401) {
+          writeSession(null);
+          leave();
+        }
+        throw e;
+      });
+    }
+    return renewing;
+  }
+
   var Library = {
     supportEmail: 'support@mail.newsmethod1.online',
 
@@ -146,6 +243,50 @@
       return email;
     },
 
+    // A sessão do Supabase Auth neste aparelho ({ email, ... }), ou null.
+    session: readSession,
+
+    // Entra com e-mail e senha no Supabase Auth: guarda a sessão, passa o aparelho para a conta desse
+    // e-mail (setEmail) e escreve o nome do Comprador da Library. Resolve true quando o aparelho guardou
+    // a sessão, false quando não guardou (ela vale só nesta página). Rejeita com .status: 400 e-mail ou
+    // senha errados, 0 sem internet.
+    signIn: function (email, password) {
+      return grant('password', { email: email, password: password }).then(function (session) {
+        var kept = writeSession(session);
+        Library.setEmail(session.email);
+        // O nome vem da compra (library_buyers, só a própria linha). Sem internet agora, fica o do aparelho.
+        return Library.rest('/rest/v1/library_buyers?select=name').then(function (rows) {
+          if (rows && rows[0]) Library.setName(rows[0].name);
+        }, function () {}).then(function () { return kept; });
+      });
+    },
+
+    // Token de acesso válido, renovado quando falta menos de um minuto.
+    token: function () {
+      var session = readSession();
+      if (!session) return Promise.reject(failure(401));
+      if (session.expires_at - 60 > Date.now() / 1000) return Promise.resolve(session.access_token);
+      return renew(session).then(function (fresh) { return fresh.access_token; });
+    },
+
+    // Pedido às tabelas do Supabase (/rest/v1/...) com a sessão. options como no fetch.
+    rest: function (path, options) {
+      return Library.token().then(function (token) {
+        var request = Object.assign({}, options);
+        request.headers = Object.assign({ apikey: SUPABASE_KEY, authorization: 'Bearer ' + token }, request.headers);
+        return call(path, request);
+      });
+    },
+
+    // A função da conta (library-account), que não pede sessão: Library.account('link', { token: ... }).
+    account: function (action, fields) {
+      return call('/functions/v1/library-account', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(Object.assign({ action: action }, fields))
+      });
+    },
+
     // Data local de hoje, AAAA-MM-DD, calculada a cada chamada.
     today: function () {
       var now = new Date();
@@ -191,12 +332,12 @@
 
   window.Library = Library;
 
-  var here = location.pathname.replace(/index\.html$/, '');
-  if (!Library.name() && here !== WELCOME) {
-    document.documentElement.style.display = 'none';
-    location.replace(WELCOME + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+  if (!readSession() && here !== WELCOME) {
+    leave();
     return;
   }
+  // Sessão vencida: renova agora, e a recusada leva à entrada.
+  if (readSession()) Library.token().catch(function () {});
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { Library.fill(); });

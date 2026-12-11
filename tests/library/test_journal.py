@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import expect
 
-from support import BLOCKED_STORAGE, FULL_STORAGE, BrowserCase, held, release
+from support import FULL_STORAGE, BrowserCase, held, release
 
 THANKFUL = "Today I am thankful for…"
 SENTENCE = "The sentence that touched me most is…"
@@ -342,20 +342,3 @@ class Journal(BrowserCase):
         page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
         expect(page.get_by_role("alert")).to_have_text(NOT_SAVED)
         expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
-
-    def test_with_storage_blocked_the_journal_warns_and_leaves_no_line_in_the_tab(self):
-        self.context.add_init_script(BLOCKED_STORAGE)
-        page = self.new_page(now="2026-11-29 08:00")
-        page.goto("/app/journal/")
-        page.get_by_label("What is your email?").fill("maria@example.com")
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
-        page.get_by_role("link", name="Skip for now").click()
-
-        page.get_by_label(THANKFUL).fill("my daughter's call")
-        self.save(page)
-        expect(page.get_by_role("alert")).to_have_text(NOT_SAVED)
-        # o que o próximo site aberto nesta aba conseguiria ler
-        self.assertNotIn("daughter", page.evaluate("() => window.name"))
-        page.goto("/app/")
-        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")

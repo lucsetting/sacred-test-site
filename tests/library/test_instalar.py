@@ -6,7 +6,7 @@ from urllib.parse import quote, urljoin, urlsplit
 
 from playwright.sync_api import expect
 
-from support import SUPPORT_EMAIL, BrowserCase, base_url, library_pages
+from support import PASSWORD, SUPPORT_EMAIL, BrowserCase, base_url, library_pages
 
 STEPS = "/app/welcome/install/"
 IPHONE_STEPS = [
@@ -104,9 +104,11 @@ class Instalar(BrowserCase):
                 page = self.new_page(now="2026-11-29 09:00")
                 page.goto("/app/?from=link")
                 expect(page.get_by_text("Step 1 of 2")).to_be_visible()
-                page.get_by_label("What is your email?").fill("maria@example.com")
-                page.get_by_label("What is your first name?").fill("Maria")
-                page.get_by_role("button", name="Open my library").click()
+                entry = page.url
+                page.close()
+                page = self.open_password_link(address=entry)  # o botão do E-mail da Library
+                expect(page.get_by_text("Step 1 of 2")).to_be_visible()
+                self.create_password(page)
 
                 expect(page.get_by_text("Step 2 of 2")).to_be_visible()
                 expect(page.get_by_role("heading", level=1)).to_have_text("Put the library on your phone")
@@ -121,17 +123,18 @@ class Instalar(BrowserCase):
                 expect(page).to_have_url(re.compile(r"/app/$"))
                 expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
 
-                page.goto("/app/welcome/")  # quem volta às boas-vindas e confirma o nome não instala de novo
+                page.goto("/app/welcome/")  # quem volta às boas-vindas e confirma o nome (caixas antigas) não instala de novo
                 page.get_by_role("button", name="Open my library").click()
                 expect(page).to_have_url(re.compile(r"/app/$"))
 
     def test_steps_reopened_in_the_phones_own_browser_still_lead_where_the_buyer_was_going(self):
-        # "First, open this page in your browser": o navegador do celular ainda não sabe o nome
+        # "First, open this page in your browser": o navegador do celular ainda não tem a sessão
         page = self.new_page(now="2026-11-29 09:00")
         page.goto(STEPS + "?next=" + quote("/app/?from=link", safe=""))
-        page.get_by_label("What is your email?").fill("maria@example.com")
-        page.get_by_label("What is your first name?").fill("Maria")
-        page.get_by_role("button", name="Open my library").click()
+        entry = page.url
+        page.close()
+        page = self.open_password_link(address=entry)
+        self.create_password(page)
 
         expect(page.get_by_role("heading", level=1)).to_have_text("Put the library on your phone")
         page.get_by_role("link", name="Done, open my library").click()
@@ -328,17 +331,19 @@ class Instalada(BrowserCase):
         expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         expect(icon.get_by_alt_text("Time To Flourish")).to_be_visible()
 
-    def test_iphone_icon_starts_fresh_asks_the_name_and_goes_straight_in(self):
+    def test_iphone_icon_starts_fresh_asks_to_sign_in_and_goes_straight_in(self):
         self.named_page("Maria", now="2026-11-29 09:00").close()  # usou no navegador antes de instalar
         self.new_device()  # no iPhone o ícone guarda os dados separado do Safari
         self.set_clock("2026-11-29 09:00")
 
         icon = self.icon_page()
         icon.goto("/app/")
-        icon.get_by_label("What is your email?").fill("maria@example.com")
-        icon.get_by_label("What is your first name?").fill("Maria")
-        icon.get_by_role("button", name="Open my library").click()
+        expect(icon).to_have_url(re.compile(r"/app/welcome/\?next="))  # sem sessão no ícone, a entrada
+        expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome")
+        # entrar com e-mail e senha (a tela é do ticket 27)
+        self.assertIs(icon.evaluate("([e, p]) => Library.signIn(e, p)", ["maria@example.com", PASSWORD]), True)
 
+        icon.goto("/app/")
         expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         expect(icon).to_have_url(base_url() + "/app/")
 

@@ -340,6 +340,7 @@ class Journey(BrowserCase):
         expect(page.get_by_role("heading", level=1)).to_have_text("My Album of Promises")
         page.get_by_role("link", name="‹ My journey").click()
         expect(page).to_have_url(re.compile(r"/app/journey/$"))
+        expect(album).to_contain_text("3 of 40 promises")  # a página carregou
 
         # o álbum tem 40: depois disso as Mornings continuam e o número para
         self.pray(page, days_from("2026-11-04", 38))

@@ -26,15 +26,30 @@
       </div>
     </div>
     <p class="hide-installed mb-2 text-base font-semibold uppercase tracking-[0.14em] text-gold">Step 1 of 2</p>
-    <h1 class="font-serif text-[2rem] leading-tight">Welcome</h1>
-    <div class="mt-5 space-y-5 text-lg leading-relaxed text-muted">
-      <p>Everything you received is here. Your Script is written with your first name.</p>
-      <form class="space-y-4" novalidate>
-        <label class="block"><span class="mb-2 block text-base text-ink">What is your email?</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" required/></label>
-        <label class="block"><span class="mb-2 block text-base text-ink">What is your first name?</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="text" name="first-name" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="40" required/></label>
-        <p class="text-base text-gold" role="alert" data-error hidden></p>
-        <button class="btn-gold w-full text-lg">Open my library</button>
-      </form>
+    <div data-entry>
+      <h1 class="font-serif text-[2rem] leading-tight">Welcome</h1>
+      <div class="mt-5 space-y-5 text-lg leading-relaxed text-muted">
+        <p>Everything you received is here. Your Script is written with your first name.</p>
+        <form class="space-y-4" novalidate>
+          <label class="block"><span class="mb-2 block text-base text-ink">What is your email?</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" required/></label>
+          <label class="block"><span class="mb-2 block text-base text-ink">What is your first name?</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="text" name="first-name" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="40" required/></label>
+          <p class="text-base text-gold" role="alert" data-error hidden></p>
+          <button class="btn-gold w-full text-lg">Open my library</button>
+        </form>
+      </div>
+    </div>
+    <div data-create hidden>
+      <h1 class="font-serif text-[2rem] leading-tight">Create your password</h1>
+      <div class="mt-5 space-y-5 text-lg leading-relaxed text-muted">
+        <p>Your Library is ready. Choose a password to open it. Next time, you sign in with your email and this password.</p>
+        <p class="text-base text-gold" role="alert" data-create-error hidden></p>
+        <form class="space-y-4" data-create-form hidden novalidate>
+          <label class="block"><span class="mb-2 block text-base text-ink">Your email</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="email" name="email" autocomplete="username" readonly/></label>
+          <label class="block"><span class="mb-2 block text-base text-ink">Choose a password</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-4 text-xl text-ink placeholder:text-faint focus:border-gold focus:outline-none" type="password" name="new-password" autocomplete="new-password" minlength="6" required/></label>
+          <p class="text-base text-faint">At least 6 letters or numbers.</p>
+          <button class="btn-gold w-full text-lg">Create my password</button>
+        </form>
+      </div>
     </div>
     <p class="mt-10 text-base text-faint">Need help? Write to <a class="underline" data-support></a></p>
   </main>

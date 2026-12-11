@@ -3,8 +3,14 @@
 Um teste de navegador herda de BrowserCase e roda duas vezes, uma por perfil de
 PROFILES (quem multiplica é o run.py). Cada teste ganha um aparelho novo, com o
 armazenamento limpo; páginas abertas no mesmo teste dividem o mesmo aparelho.
+Cada teste ganha também um Supabase de mentira (self.supabase), o mesmo em todos
+os aparelhos do teste: nenhum pedido sai para o Supabase de verdade.
 """
+import json
+import re
+import time
 import unittest
+from urllib.parse import parse_qsl, urlsplit
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -46,7 +52,136 @@ FULL_STORAGE = (
     "() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; }"
 )
 
+# A chave pública do projeto do Supabase, que a Library manda em todo pedido ao Auth e às tabelas.
+SUPABASE_KEY = "sb_publishable_m1nHvu7TK4Eb3RnOGNVOoA_1PpXKeOy"
+PASSWORD = "amen-1234"  # a senha dos compradores que os testes criam
+
 _env = {"base_url": None, "playwright": None, "browsers": {}}
+
+
+class FakeSupabase:
+    """O Supabase do Golden Tool, de mentira, dentro do navegador.
+
+    Responde o que a Library pede: a função da conta (`link`, `set_password`), o Auth
+    (entrar com e-mail e senha, renovar a sessão) e a tabela do Comprador da Library
+    (só a própria linha, pelo e-mail da sessão). Guarda cada pedido em self.requests.
+    """
+
+    def __init__(self):
+        self.buyers = {}  # e-mail -> {"name", "status"}
+        self.links = {}  # token -> {"email", "used"}
+        self.passwords = {}  # e-mail -> senha da conta no Auth
+        self.access = {}  # token de acesso -> e-mail
+        self.refresh = {}  # token de renovação -> {"email", "used"}: vale uma vez, e mais 10 s depois de usado
+        self.requests = []  # {"method", "path", "query", "headers", "body"}
+        self.offline = False  # True: todo pedido falha como sem internet
+        self._count = 0
+
+    def buyer(self, email, name, status="active", password=None):
+        """Um Comprador da Library (password: ele já criou a senha)."""
+        self.buyers[email] = {"name": name, "status": status}
+        if password:
+            self.passwords[email] = password
+
+    def link(self, email):
+        """Um Link de senha novo para o e-mail; devolve o token."""
+        self._count += 1
+        token = f"link-token-{self._count}"
+        self.links[token] = {"email": email, "used": False}
+        return token
+
+    def revoke(self, email):
+        """A sessão do e-mail deixa de valer no servidor (ex.: a senha mudou noutro aparelho)."""
+        self.access = {t: owner for t, owner in self.access.items() if owner != email}
+        self.refresh = {t: entry for t, entry in self.refresh.items() if entry["email"] != email}
+
+    def calls(self, path):
+        """Os pedidos feitos a este caminho (ex.: "/auth/v1/token")."""
+        return [r for r in self.requests if r["path"] == path]
+
+    def install(self, context):
+        context.route(re.compile(r"^https://[^/]+\.supabase\.co/"), self._handle)
+
+    def _session(self, email):
+        self._count += 1
+        access, refresh = f"access-{self._count}", f"refresh-{self._count}"
+        self.access[access] = email
+        self.refresh[refresh] = {"email": email, "used": None}
+        return 200, {
+            "access_token": access, "token_type": "bearer", "expires_in": 3600, "refresh_token": refresh,
+            "user": {"id": f"user-{email}", "email": email},
+        }
+
+    def _account(self, body):
+        token = body.get("token")
+        link = self.links.get(token) if isinstance(token, str) else None
+        if not link:
+            return 404, {"error": "invalid"}
+        if link["used"]:
+            return 410, {"error": "used"}
+        email = link["email"]
+        if self.buyers.get(email, {}).get("status") != "active":
+            return 403, {"error": "refunded"}
+        if body.get("action") == "link":
+            return 200, {"email": email}
+        if body.get("action") != "set_password":
+            return 400, {"error": "unknown_action"}
+        password = body.get("password")
+        if not isinstance(password, str) or len(password) < 6:
+            return 400, {"error": "weak"}
+        self.passwords[email] = password
+        for other in self.links.values():
+            if other["email"] == email:
+                other["used"] = True
+        return 200, {"email": email}
+
+    def _answer(self, method, path, query, headers, body):
+        if path == "/functions/v1/library-account" and method == "POST":
+            return self._account(body)
+        if path == "/auth/v1/token" and method == "POST" and headers.get("apikey") == SUPABASE_KEY:
+            grant = query.get("grant_type", "")
+            if grant == "password":
+                email = str(body.get("email", "")).strip().lower()
+                if email in self.passwords and self.passwords[email] == body.get("password"):
+                    return self._session(email)
+                return 400, {"code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials"}
+            if grant == "refresh_token":
+                # Como o Supabase: o token usado ainda vale por 10 s (a página que saiu no meio da renovação
+                # não guardou o token novo, e a próxima usa o velho).
+                entry = self.refresh.get(body.get("refresh_token"))
+                if entry and (entry["used"] is None or time.monotonic() - entry["used"] < 10):
+                    entry["used"] = entry["used"] or time.monotonic()
+                    return self._session(entry["email"])
+                return 400, {"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}
+        if path == "/rest/v1/library_buyers" and method == "GET" and headers.get("apikey") == SUPABASE_KEY:
+            email = self.access.get(headers.get("authorization", "").removeprefix("Bearer "))
+            if not email:
+                return 401, {"code": "PGRST301", "message": "JWT expired"}
+            mine = self.buyers.get(email)
+            return 200, [{"name": mine["name"]}] if mine else []
+        return 404, {"message": f"Supabase de mentira não conhece {method} {path}"}
+
+    def _handle(self, route):
+        request = route.request
+        cors = {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+            "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
+        }
+        if request.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        if self.offline:
+            return route.abort("internetdisconnected")
+        url = urlsplit(request.url)
+        try:
+            body = json.loads(request.post_data or "null")
+        except ValueError:
+            body = None
+        headers = request.headers
+        query = dict(parse_qsl(url.query))
+        self.requests.append({"method": request.method, "path": url.path, "query": query, "headers": headers, "body": body})
+        status, answer = self._answer(request.method, url.path, query, headers, body or {})
+        route.fulfill(status=status, headers=cors, content_type="application/json", body=json.dumps(answer))
 
 
 def configure(base_url):
@@ -100,6 +235,7 @@ class BrowserCase(unittest.TestCase):
     def setUp(self):
         if self.profile is None:
             self.skipTest("teste de navegador: rode por tests/library/run.py")
+        self.supabase = FakeSupabase()
         self.context = None
         self.new_device()
         self.addCleanup(lambda: self.context.close())
@@ -115,6 +251,7 @@ class BrowserCase(unittest.TestCase):
         )
         self.context.set_default_timeout(10_000)
         self.context.add_init_script(MUTE)
+        self.supabase.install(self.context)
 
     def set_clock(self, when):
         """Fixa a data e a hora do aparelho, ex.: "2026-11-29 09:00" (hora de TIMEZONE).
@@ -131,15 +268,31 @@ class BrowserCase(unittest.TestCase):
             self.set_clock(now)
         return self.context.new_page()
 
-    def named_page(self, name="Maria", now=None):
-        """Página de um comprador que já disse o primeiro nome.
+    def named_page(self, name="Maria", now=None, email="maria@example.com"):
+        """Página de um Comprador da Library (nome do Lead: name) que já criou a senha e entrou neste aparelho.
 
         Volta parada em /app/welcome/; o teste segue com page.goto("/app/...").
         """
+        self.supabase.buyer(email, name, password=PASSWORD)
         page = self.new_page(now)
         page.goto("/app/welcome/")
-        page.evaluate("name => Library.setName(name)", name)
+        self.assertIs(page.evaluate("([email, password]) => Library.signIn(email, password)", [email, PASSWORD]), True)
         return page
+
+    def open_password_link(self, name="Maria", email="maria@example.com", now=None, address="/app/welcome/"):
+        """O Comprador da Library toca no botão do E-mail da Library: abre "Create your password".
+
+        address: outra entrada (ex.: "/app/welcome/?next=..."); o token vai depois do #.
+        """
+        self.supabase.buyer(email, name)
+        page = self.new_page(now)
+        page.goto(f"{address}#link={self.supabase.link(email)}")
+        return page
+
+    def create_password(self, page, password=PASSWORD):
+        """Na tela "Create your password", escreve a senha e confirma."""
+        page.get_by_label("Choose a password").fill(password)
+        page.get_by_role("button", name="Create my password").click()
 
 
 def held(page, pattern):
