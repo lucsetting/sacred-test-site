@@ -4,7 +4,8 @@
    da compra. Pelo Link de senha do E-mail da Library (#link=<token>): "Create your password", com o
    e-mail já preenchido. Entrando, volta para a página que foi aberta; na primeira vez no aparelho,
    o caminho passa uma vez pelo passo a passo de instalar. A sessão fica no aparelho até "Sign out".
-   Compra reembolsada (status `refunded`, ou library.js com ?refunded): a mensagem de reembolso (ticket 28). */
+   Compra reembolsada (status `refunded`, ou library.js com ?refunded): a mensagem de reembolso (ticket 28).
+   Sessão sem Comprador da Library (library.js com ?not-found): o aviso de compra não achada. */
 (function () {
   'use strict';
 
@@ -120,6 +121,7 @@
     document.querySelector('[data-refunded]').hidden = false;
   }
   if (new URLSearchParams(location.search).has('refunded')) refunded();
+  else if (new URLSearchParams(location.search).has('not-found')) note('not-found');
 
   // Link de senha: o token vem depois do #, que não sai do aparelho.
   var handoff = new URLSearchParams(location.hash.slice(1));

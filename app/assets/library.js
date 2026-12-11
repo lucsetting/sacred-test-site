@@ -184,8 +184,8 @@
     write(install ? { install: install } : {});
   }
 
-  // Leva à entrada. Sem query (sem sessão), volta depois para esta página. Com query (?refunded), a
-  // Library fechou para este e-mail: antes, a sessão e todas as cópias do aparelho saem.
+  // Leva à entrada. Sem query (sem sessão), volta depois para esta página. Com query (?refunded, ?not-found),
+  // a Library fechou para este e-mail: antes, a sessão e todas as cópias do aparelho saem.
   function leave(query) {
     if (query) wipe();
     else if (here === WELCOME) return;
@@ -477,12 +477,14 @@
   }
   // A cada página aberta com sessão: pergunta a situação do Comprador da Library (Library.rest renova a
   // sessão vencida, e a recusada leva à entrada). Reembolsado (ticket 28): a sessão e as cópias do aparelho
-  // saem, mesmo o que não subiu, e a entrada mostra a mensagem de reembolso. E a Conta desce (ou sobe o que
-  // ficou sem subir). Sem internet, a Library continua aberta com a cópia do aparelho, que sobe quando a
-  // internet voltar.
+  // saem, mesmo o que não subiu, e a entrada mostra a mensagem de reembolso. Sessão sem Comprador da Library
+  // (uma conta do mesmo cadastro que nunca comprou a Library): o mesmo, com a mensagem de compra não achada.
+  // E a Conta desce (ou sobe o que ficou sem subir). Sem internet, a Library continua aberta com a cópia do
+  // aparelho, que sobe quando a internet voltar.
   if (readSession()) {
     Library.rest('/rest/v1/library_buyers?select=status').then(function (rows) {
-      if (rows && rows[0] && rows[0].status === 'refunded') leave('?refunded');
+      if (Array.isArray(rows) && !rows.length) leave('?not-found');
+      else if (rows && rows[0] && rows[0].status === 'refunded') leave('?refunded');
     }, function () {});
     sync();
   }

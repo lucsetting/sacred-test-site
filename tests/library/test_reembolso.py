@@ -1,4 +1,5 @@
-"""Reembolso fecha a Library (ticket 28, ADR 0004): na entrada e no aparelho que já tinha a sessão aberta."""
+"""Reembolso fecha a Library (ticket 28, ADR 0004): na entrada e no aparelho que já tinha a sessão aberta.
+A sessão de uma conta sem Comprador da Library fecha do mesmo jeito, com a mensagem de compra não achada."""
 import re
 
 from playwright.sync_api import expect
@@ -55,3 +56,20 @@ class Reembolso(BrowserCase):
         kept = page.evaluate("() => Object.keys(localStorage).map(key => key + localStorage.getItem(key)).join() + window.name")
         for gone in ("joe's line", "written on the bus", "joe@example.com", "maria@example.com", "access-", "refresh-"):
             self.assertNotIn(gone, kept)
+
+    def test_a_session_without_a_purchase_closes_the_library_with_the_purchase_not_found_message(self):
+        # Uma conta do mesmo cadastro no Auth que nunca comprou a Library (ex.: a de outro produto do projeto).
+        self.supabase.passwords["app-only@example.com"] = PASSWORD
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/app/welcome/")
+        self.assertIs(page.evaluate("([e, p]) => Library.signIn(e, p)", ["app-only@example.com", PASSWORD]), True)
+        page.goto("/app/journal/")
+
+        expect(page).to_have_url(base_url() + "/app/welcome/?not-found")
+        note = page.get_by_role("status")
+        expect(note).to_contain_text("We couldn't find a purchase with this email")
+        expect(note.get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
+        self.assertIsNone(page.evaluate("() => Library.session()"))
+        self.assertNotIn("app-only@example.com", page.evaluate("() => Object.values(localStorage).join() + window.name"))
+        page.goto("/app/")
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
