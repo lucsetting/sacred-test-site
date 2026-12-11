@@ -48,6 +48,24 @@
   // A página pode ficar aberta de um dia para o outro (Library instalada no celular).
   Library.onShow(render);
 
+  // "Your name", no rodapé: corrige o primeiro nome (ex.: erro de digitação no funil), com as regras de
+  // Library.setName. Vai para a Conta e vale em todos os Scripts, em qualquer aparelho (ticket 30).
+  document.addEventListener('submit', function (event) {
+    var form = event.target.closest('[data-your-name]');
+    if (!form) return;
+    event.preventDefault();
+    var field = form.elements['first-name'];
+    var saved = Library.setName(field.value);
+    if (saved) field.value = saved;
+    var status = form.querySelector('[role="status"]');
+    status.textContent = saved ? 'Saved.' : 'Write your first name.';
+    status.hidden = false;
+  });
+  document.addEventListener('input', function (event) {
+    var form = event.target.closest('[data-your-name]');
+    if (form) form.querySelector('[role="status"]').hidden = true;
+  });
+
   // "Sign out", no rodapé (que vem depois deste script). Sem internet e com mudança que ainda não
   // subiu para a Conta, não sai: avisa, para nada se perder.
   document.addEventListener('click', function (event) {

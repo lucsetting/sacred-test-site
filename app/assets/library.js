@@ -257,8 +257,10 @@
       ['email', 'install', 'seen'].forEach(function (key) {
         if (Object.prototype.hasOwnProperty.call(state, key)) next[key] = state[key];
       });
-      // As páginas já se redesenham quando voltam a aparecer: assim a Conta que desceu aparece na hora.
+      // As páginas já se redesenham quando voltam a aparecer: assim a Conta que desceu aparece na hora,
+      // com o nome corrigido noutro aparelho (ticket 30).
       if (canon(next) !== canon(state) && write(next) && !document.hidden) {
+        Library.fill();
         document.dispatchEvent(new Event('visibilitychange'));
       }
       return true;
@@ -435,13 +437,15 @@
     },
 
     // Escreve o nome em [data-name] e o e-mail de suporte em [data-support],
-    // sempre como texto. Roda sozinho ao carregar; chame de novo depois de
+    // sempre como texto (numa caixa de texto, como valor, menos na que a pessoa
+    // está escrevendo). Roda sozinho ao carregar; chame de novo depois de
     // criar elementos marcados.
     fill: function (root) {
       var scope = root || document;
       var name = Library.name();
       Array.prototype.forEach.call(scope.querySelectorAll('[data-name]'), function (el) {
-        el.textContent = name;
+        if (el.tagName !== 'INPUT') el.textContent = name;
+        else if (el !== document.activeElement) el.value = name;
       });
       Array.prototype.forEach.call(scope.querySelectorAll('[data-support]'), function (el) {
         el.textContent = Library.supportEmail;

@@ -105,6 +105,13 @@
         <!-- (linha fixa entre os links do rodapé: não mexa, ela evita conflito na junção) -->
         <a class="hide-installed underline" href="/app/welcome/install/">Install the app on my phone</a>
       </div>
+      <form class="space-y-2" data-your-name>
+        <div class="flex items-end gap-3">
+          <label class="block min-w-0 flex-1"><span class="mb-2 block text-ink">Your name</span><input class="w-full rounded-2xl border border-line bg-surface-strong px-4 py-2.5 text-lg text-ink focus:border-gold focus:outline-none" name="first-name" autocomplete="given-name" autocapitalize="words" maxlength="40" data-name/></label>
+          <button class="min-h-[3rem] shrink-0 rounded-full border border-line px-5 text-lg font-semibold text-gold-strong">Save</button>
+        </div>
+        <p class="text-gold" role="status" hidden></p>
+      </form>
       <p>Not <span data-name></span>? <button type="button" class="underline" data-sign-out>Sign out</button></p>
       <p class="text-gold" role="alert" data-sign-out-error hidden></p>
       <p>Need help? Write to <a class="underline" data-support></a></p>
