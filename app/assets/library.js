@@ -168,11 +168,29 @@
     });
   }
 
-  // Sem sessão a página não abre: vai para a entrada e volta depois para cá.
-  function leave() {
-    if (here === WELCOME) return;
+  // Apaga a sessão e todas as cópias da Library neste aparelho: a da conta aberta e a de cada outra
+  // conta que já entrou nele (guardadas por setEmail). Fica só o passo a passo de instalar, que é do aparelho.
+  function wipe() {
+    var install = read().install;
+    writeSession(null);
+    memory = {};
+    if (store) {
+      try {
+        var keys = [];
+        for (var i = 0; i < store.length; i++) keys.push(store.key(i));
+        keys.forEach(function (key) { if (key && key.indexOf(KEY) === 0) store.removeItem(key); });
+      } catch (e) {}
+    }
+    write(install ? { install: install } : {});
+  }
+
+  // Leva à entrada. Sem query (sem sessão), volta depois para esta página. Com query (?refunded), a
+  // Library fechou para este e-mail: antes, a sessão e todas as cópias do aparelho saem.
+  function leave(query) {
+    if (query) wipe();
+    else if (here === WELCOME) return;
     document.documentElement.style.display = 'none';
-    location.replace(WELCOME + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+    location.replace(WELCOME + (query || '?next=' + encodeURIComponent(location.pathname + location.search + location.hash)));
   }
 
   // Renova a sessão uma vez só, mesmo pedida por dois lugares ao mesmo tempo. O servidor recusou
@@ -362,9 +380,9 @@
       });
     },
 
-    // Sai: sobe antes o que ainda não subiu, encerra a sessão no servidor (só a deste aparelho) e apaga a
-    // cópia do aparelho, para o Journal não ficar nele. Resolve false, sem sair, quando há mudança que
-    // ainda não subiu e a internet não deixa subir agora.
+    // Sai: sobe antes o que ainda não subiu, encerra a sessão no servidor (só a deste aparelho) e apaga
+    // todas as cópias do aparelho (wipe), para nenhum Journal ficar nele. Resolve false, sem sair, quando há
+    // mudança que ainda não subiu e a internet não deixa subir agora.
     signOut: function () {
       return (read().unsynced ? push() : Promise.resolve()).then(function () {
         if (read().unsynced) return false;
@@ -374,10 +392,7 @@
           headers: { apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }
         }) : Promise.resolve();
         return ended.catch(function () {}).then(function () {
-          var install = read().install;   // instalar é do aparelho, como em setEmail
-          writeSession(null);
-          memory = {};
-          write(install ? { install: install } : {});
+          wipe();
           return true;
         });
       });
@@ -461,15 +476,13 @@
     return;
   }
   // A cada página aberta com sessão: pergunta a situação do Comprador da Library (Library.rest renova a
-  // sessão vencida, e a recusada leva à entrada). Reembolsado (ticket 28): a sessão sai e a entrada mostra
-  // a mensagem de reembolso. E a Conta desce (ou sobe o que ficou sem subir). Sem internet, a Library
-  // continua aberta com a cópia do aparelho, que sobe quando a internet voltar.
+  // sessão vencida, e a recusada leva à entrada). Reembolsado (ticket 28): a sessão e as cópias do aparelho
+  // saem, mesmo o que não subiu, e a entrada mostra a mensagem de reembolso. E a Conta desce (ou sobe o que
+  // ficou sem subir). Sem internet, a Library continua aberta com a cópia do aparelho, que sobe quando a
+  // internet voltar.
   if (readSession()) {
     Library.rest('/rest/v1/library_buyers?select=status').then(function (rows) {
-      if (!rows || !rows[0] || rows[0].status !== 'refunded') return;
-      writeSession(null);
-      document.documentElement.style.display = 'none';
-      location.replace(WELCOME + '?refunded');
+      if (rows && rows[0] && rows[0].status === 'refunded') leave('?refunded');
     }, function () {});
     sync();
   }

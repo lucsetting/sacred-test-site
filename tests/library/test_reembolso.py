@@ -38,3 +38,20 @@ class Reembolso(BrowserCase):
         self.assertEqual([r["body"] for r in calls], [{"action": "status", "email": "ron@example.com"}])
         self.assertEqual(self.supabase.calls("/auth/v1/token"), [])
         self.assertIsNone(page.evaluate("() => Library.session()"))
+
+    def test_a_refund_leaves_nothing_of_any_account_on_the_phone_not_even_what_had_not_gone_up(self):
+        self.supabase.buyer("maria@example.com", "Maria", password=PASSWORD)
+        page = self.new_page(now="2026-11-29 09:00")
+        page.goto("/app/welcome/")
+        page.evaluate("() => { Library.setEmail('joe@example.com'); Library.set('journal', { '2026-11-28': { thankful: \"joe's line\" } }); }")
+        self.assertIs(page.evaluate("([e, p]) => Library.signIn(e, p)", ["maria@example.com", PASSWORD]), True)
+        self.supabase.offline = True
+        page.evaluate("() => Library.set('journal', { '2026-11-29': { thankful: 'written on the bus' } })")  # não sobe
+
+        self.supabase.offline = False
+        self.supabase.buyers["maria@example.com"]["status"] = "refunded"
+        page.goto("/app/journal/")
+        expect(page).to_have_url(base_url() + "/app/welcome/?refunded")
+        kept = page.evaluate("() => Object.keys(localStorage).map(key => key + localStorage.getItem(key)).join() + window.name")
+        for gone in ("joe's line", "written on the bus", "joe@example.com", "maria@example.com", "access-", "refresh-"):
+            self.assertNotIn(gone, kept)

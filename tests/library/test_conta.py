@@ -176,6 +176,19 @@ class Conta(BrowserCase):
         page.goto(JOURNAL)
         expect(page.get_by_label(THANKFUL)).to_have_value("my daughter's call")
 
+    def test_sign_out_leaves_no_copy_of_any_account_on_the_phone(self):
+        self.supabase.buyer("maria@example.com", "Maria", password=PASSWORD)
+        page = self.new_page(now="2026-11-29 08:00")
+        page.goto("/app/welcome/")
+        self.keep_on_this_phone(page, "joe@example.com", "Joe", "joe's line")  # outra conta, guardada neste celular
+        self.sign_in(page)
+        page.goto("/app/")
+        page.locator("footer").get_by_role("button", name="Sign out").click()
+
+        expect(page).to_have_url(base_url() + "/app/welcome/")
+        for kept in ("joe's line", "joe@example.com", "maria@example.com"):
+            self.assertFalse(self.phone_keeps(page, kept), kept)
+
     def test_sign_out_without_internet_keeps_what_has_not_gone_up_yet(self):
         page = self.named_page("Maria", now="2026-11-29 08:00")
         self.write_offline(page, "written on the bus")
