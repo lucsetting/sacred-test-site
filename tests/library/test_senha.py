@@ -147,6 +147,20 @@ class LinkDeSenha(BrowserCase):
         page.goto("/app/p/key-to-prosperity/practice/")
         expect(page.locator('[data-note="kp-practice-d1-a"]')).to_have_value("my line")
 
+    def test_a_new_password_ends_every_session_and_this_phone_signs_in_with_it(self):
+        page = self.named_page("Maria", now="2026-11-29 09:00")
+        old = page.evaluate("() => Library.session().refresh_token")
+        page.goto("/app/")
+        page.goto(f"/app/welcome/#link={self.supabase.link('maria@example.com')}")  # "Forgot password?" neste celular
+        self.create_password(page, "another-pass")
+        skip_install(page)
+
+        expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
+        self.assertNotIn(old, self.supabase.refresh)  # o servidor encerrou as sessões de antes da senha nova
+        self.assertIn(page.evaluate("() => Library.session().refresh_token"), self.supabase.refresh)
+        page.goto("/app/journal/")
+        expect(page).to_have_url(base_url() + "/app/journal/")
+
     def test_with_storage_blocked_the_password_is_created_and_no_session_goes_into_the_tab(self):
         self.context.add_init_script(BLOCKED_STORAGE)
         page = self.open_password_link()

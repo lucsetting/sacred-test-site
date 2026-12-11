@@ -63,18 +63,19 @@ _env = {"base_url": None, "playwright": None, "browsers": {}}
 
 
 class FakeSupabase:
-    """O Supabase do Golden Tool, de mentira, dentro do navegador.
+    """O projeto Supabase compartilhado, de mentira, dentro do navegador.
 
-    Responde o que a Library pede: a função da conta (`link`, `set_password`, `status`, `forgot`),
-    o Auth (entrar com e-mail e senha, renovar a sessão, sair), a tabela do Comprador da Library
-    (só a própria linha, pelo e-mail da sessão, mesmo reembolsado) e a da Conta (só a própria linha,
-    e só enquanto o comprador for `active`, como a segurança de linha do schema.sql do golden-tool).
+    Responde o que a Library pede: a função da conta (`link`, `set_password`, que encerra todas as
+    sessões da conta, `status`, `forgot`), o Auth (entrar com e-mail e senha, renovar a sessão, sair),
+    a tabela do Comprador da Library (só a própria linha, pelo e-mail da sessão, mesmo reembolsado) e a
+    da Conta (só a própria linha, com a sessão viva, e só enquanto o comprador for `active` e já tiver
+    criado a senha da Library, como a segurança de linha do schema.sql do projeto).
     Guarda cada pedido em self.requests e cada e-mail com Link de senha que a função mandaria em
     self.emails.
     """
 
     def __init__(self):
-        self.buyers = {}  # e-mail -> {"name", "status"}
+        self.buyers = {}  # e-mail -> {"name", "status", "password_set": já criou a senha da Library}
         self.links = {}  # token -> {"email", "used"}
         self.passwords = {}  # e-mail -> senha da conta no Auth
         self.access = {}  # token de acesso -> e-mail
@@ -87,7 +88,7 @@ class FakeSupabase:
 
     def buyer(self, email, name, status="active", password=None):
         """Um Comprador da Library (password: ele já criou a senha)."""
-        self.buyers[email] = {"name": name, "status": status}
+        self.buyers[email] = {"name": name, "status": status, "password_set": bool(password)}
         if password:
             self.passwords[email] = password
 
@@ -171,6 +172,8 @@ class FakeSupabase:
         if not isinstance(password, str) or len(password) < 6:
             return 400, {"error": "weak"}
         self.passwords[email] = password
+        self.buyers[email]["password_set"] = True
+        self.revoke(email)  # só a senha nova abre a conta: todas as sessões de antes acabam
         for other in self.links.values():
             if other["email"] == email:
                 other["used"] = True
@@ -208,7 +211,7 @@ class FakeSupabase:
             mine = self.buyers.get(email)  # a política só deixa ler a própria linha, mesmo reembolsado
             if path == "/rest/v1/library_buyers" and method == "GET":
                 return 200, [{column: mine[column] for column in query.get("select", "name").split(",")}] if mine else []
-            active = bool(mine) and mine["status"] == "active"
+            active = bool(mine) and mine["status"] == "active" and mine["password_set"]
             if path == "/rest/v1/library_accounts" and method == "GET":
                 return 200, [{"state": self.accounts[email]}] if active and email in self.accounts else []
             upsert = "resolution=merge-duplicates" in headers.get("prefer", "")
