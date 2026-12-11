@@ -131,6 +131,7 @@ class Instalar(BrowserCase):
         # "First, open this page in your browser": o navegador do celular ainda não tem a sessão
         page = self.new_page(now="2026-11-29 09:00")
         page.goto(STEPS + "?next=" + quote("/app/?from=link", safe=""))
+        expect(page).to_have_url(re.compile(r"/app/welcome/\?next="))
         entry = page.url
         page.close()
         page = self.open_password_link(address=entry)

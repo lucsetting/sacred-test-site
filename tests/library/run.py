@@ -34,9 +34,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # A fila padrão do socketserver é de 5 conexões. Com o Supabase de mentira ligado, o navegador
+    # não usa o cache e pede tudo de uma vez a cada página: com a fila cheia, um script volta com
+    # ERR_CONNECTION_RESET e a página quebra sem motivo.
+    request_queue_size = 128
+
+
 def serve():
     handler = functools.partial(Handler, directory=str(support.ROOT))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = Server(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
