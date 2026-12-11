@@ -12,21 +12,25 @@
   var INSTALL = '/app/welcome/install/';
   var BLOCKED = 'This browser does not let the Library keep you signed in. ' +
     'Allow website data in your browser settings, or open the Library in another browser.';
-  var OFFLINE = 'We could not reach your Library. Check your internet and try again.';
+  var RETRY = ' Check your internet and try again.';
+  var OFFLINE = 'We could not reach your Library.' + RETRY;
   var form = document.querySelector('[data-entry-form]');
   var emailInput = form.elements['email'];
   var passwordBox = form.querySelector('[data-password]');
   var passwordInput = form.elements['password'];
   var submit = form.querySelector('[data-submit]');
   var forgot = form.querySelector('[data-forgot]');
-  var error = form.querySelector('[data-error]');
   var asked = ''; // o e-mail cuja senha a caixa está pedindo
   emailInput.value = Library.email();
+  // O aviso e o botão da tela aberta: a entrada, ou "Create your password" (Link de senha, mais abaixo).
+  var warning = form.querySelector('[data-error]');
+  var button = submit;
 
+  // Escreve o aviso (vazio: some) e solta o botão. input: a caixa que ganha o foco.
   function complain(text, input) {
-    error.textContent = text;
-    error.hidden = !text;
-    submit.disabled = false;
+    warning.textContent = text;
+    warning.hidden = !text;
+    button.disabled = false;
     if (input) input.focus();
   }
 
@@ -95,7 +99,7 @@
     Library.account('forgot', { email: asked }).then(function () {
       note('forgot');
     }, function () {
-      complain('We could not send the link. Check your internet and try again.');
+      complain('We could not send the link.' + RETRY);
     }).then(function () { forgot.disabled = false; });
   });
 
@@ -128,10 +132,10 @@
   if (token) {
     var create = document.querySelector('[data-create]');
     var createForm = create.querySelector('form');
-    var createError = create.querySelector('[data-create-error]');
     var password = createForm.elements['new-password'];
-    var button = createForm.querySelector('button');
     var created = false; // a senha já foi criada: tentar de novo só entra
+    warning = create.querySelector('[data-create-error]');
+    button = createForm.querySelector('button');
     var LINK_ERRORS = {
       used: 'This link was already used to create your password.',
       invalid: 'This link is not valid. Please tap the button in your Library email again.',
@@ -139,16 +143,10 @@
     };
     var WEAK = 'Please choose a password with at least 6 letters or numbers.';
 
-    var say = function (text, closeForm) {
-      createError.textContent = text;
-      createError.hidden = false;
-      if (closeForm) createForm.hidden = true;
-      button.disabled = false;
-    };
     // O link morto fecha o formulário; outro erro (sem internet) deixa tentar de novo.
     var linkFailed = function (e, offline) {
-      if (LINK_ERRORS[e.error]) say(LINK_ERRORS[e.error], true);
-      else say(offline, false);
+      if (LINK_ERRORS[e.error]) createForm.hidden = true;
+      complain(LINK_ERRORS[e.error] || offline);
     };
 
     document.querySelector('[data-entry]').hidden = true;
@@ -158,34 +156,32 @@
       createForm.hidden = false;
       password.focus();
     }, function (e) {
-      linkFailed(e, 'We could not open your link. Check your internet and try again.');
+      linkFailed(e, 'We could not open your link.' + RETRY);
     });
 
-    var signIn = function () {
+    var enterWithNewPassword = function () {
       return Library.signIn(createForm.elements['email'].value, password.value).then(function (kept) {
         if (kept) return go();
-        say('Your password is ready, but this browser does not let the Library keep you signed in. ' +
-          'Allow website data in your browser settings, or open the button in your email in another browser.', true);
+        createForm.hidden = true;
+        complain('Your password is ready, but this browser does not let the Library keep you signed in. ' +
+          'Allow website data in your browser settings, or open the button in your email in another browser.');
       }, function () {
-        say('Your password is ready. We could not open your Library. Check your internet and try again.', false);
+        complain('Your password is ready. We could not open your Library.' + RETRY);
       });
     };
 
     createForm.addEventListener('submit', function (event) {
       event.preventDefault();
-      createError.hidden = true;
-      if (password.value.length < 6) {
-        password.focus();
-        return say(WEAK, false);
-      }
+      complain('');
+      if (password.value.length < 6) return complain(WEAK, password);
       button.disabled = true;
-      if (created) return signIn();
+      if (created) return enterWithNewPassword();
       Library.account('set_password', { token: token, password: password.value }).then(function () {
         created = true;
-        return signIn();
+        return enterWithNewPassword();
       }, function (e) {
-        if (e.error === 'weak') return say(WEAK, false);
-        linkFailed(e, 'We could not save your password. Check your internet and try again.');
+        if (e.error === 'weak') return complain(WEAK);
+        linkFailed(e, 'We could not save your password.' + RETRY);
       });
     });
   } else if (handoff.get('name') || handoff.get('email')) {
