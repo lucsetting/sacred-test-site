@@ -10,7 +10,7 @@
   var SESSION = 'sacredtest:session:v1';
   var WELCOME = '/app/welcome/';
   var NAME_MAX = 40;
-  // Supabase do Golden Tool, onde ficam as Contas. A chave pública (publishable) pode estar no código.
+  // O projeto Supabase compartilhado, onde ficam as Contas. A chave pública (publishable) pode estar no código.
   var SUPABASE = 'https://rlnfpgbtlrnitbulvwkh.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_m1nHvu7TK4Eb3RnOGNVOoA_1PpXKeOy';
   var here = location.pathname.replace(/index\.html$/, '');
