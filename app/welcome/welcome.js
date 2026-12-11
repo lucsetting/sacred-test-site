@@ -21,8 +21,7 @@
   var forgot = form.querySelector('[data-forgot]');
   var error = form.querySelector('[data-error]');
   var asked = ''; // o e-mail cuja senha a caixa está pedindo
-  // ?switch: "Use another email" do rodapé; a caixa chega vazia para a outra conta.
-  if (!new URLSearchParams(location.search).has('switch')) emailInput.value = Library.email();
+  emailInput.value = Library.email();
 
   function complain(text, input) {
     error.textContent = text;
