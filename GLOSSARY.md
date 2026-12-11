@@ -45,7 +45,7 @@ O link pessoal, no E-mail da Library ou pedido na entrada, que deixa o Comprador
 _Avoid_: magic link, link de acesso, convite
 
 **Página de obrigado**:
-Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Um botão abre a Library já com o e-mail e o primeiro nome dele, sem passar pelas caixas da entrada.
+Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Manda abrir o E-mail da Library, onde está o Link de senha (ADR 0004).
 _Avoid_: thank you page, página de sucesso, login
 
 **Script**:

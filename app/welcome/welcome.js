@@ -1,52 +1,103 @@
-/* Boas-vindas. Pelo Link de senha do E-mail da Library (#link=<token>): "Create your password",
-   com o e-mail já preenchido; a senha criada, entra com e-mail e senha e volta para a página que
-   foi aberta. Na primeira vez no aparelho, o caminho passa uma vez pelo passo a passo de instalar.
-   Sem o link, as caixas antigas de e-mail e primeiro nome (o ticket 27 troca pela entrada com senha);
-   elas não abrem a Library sem sessão. Compra reembolsada: a mensagem de reembolso (ticket 28). */
+/* Boas-vindas. A entrada pede só o e-mail e pergunta à função da conta (status): quem já tem senha
+   ganha a caixa da senha (com "Forgot password?"); o Comprador da Library sem senha recebe o Link de
+   senha no e-mail; quem não comprou ouve que a compra não foi achada. Nunca pergunta o nome, que vem
+   da compra. Pelo Link de senha do E-mail da Library (#link=<token>): "Create your password", com o
+   e-mail já preenchido. Entrando, volta para a página que foi aberta; na primeira vez no aparelho,
+   o caminho passa uma vez pelo passo a passo de instalar. A sessão fica no aparelho até "Sign out".
+   Compra reembolsada (status `refunded`, ou library.js com ?refunded): a mensagem de reembolso (ticket 28). */
 (function () {
   'use strict';
 
   var INSTALL = '/app/welcome/install/';
-  var form = document.querySelector('form');
+  var BLOCKED = 'This browser does not let the Library keep you signed in. ' +
+    'Allow website data in your browser settings, or open the Library in another browser.';
+  var OFFLINE = 'We could not reach your Library. Check your internet and try again.';
+  var form = document.querySelector('[data-entry-form]');
   var emailInput = form.elements['email'];
-  var nameInput = form.elements['first-name'];
+  var passwordBox = form.querySelector('[data-password]');
+  var passwordInput = form.elements['password'];
+  var submit = form.querySelector('[data-submit]');
+  var forgot = form.querySelector('[data-forgot]');
   var error = form.querySelector('[data-error]');
-  // ?switch: "Use another email" do rodapé; as caixas chegam vazias para a outra conta.
-  if (!new URLSearchParams(location.search).has('switch')) {
-    emailInput.value = Library.email();
-    nameInput.value = Library.name();
-  }
+  var asked = ''; // o e-mail cuja senha a caixa está pedindo
+  // ?switch: "Use another email" do rodapé; a caixa chega vazia para a outra conta.
+  if (!new URLSearchParams(location.search).has('switch')) emailInput.value = Library.email();
 
-  function complain(input, text) {
+  function complain(text, input) {
     error.textContent = text;
-    error.hidden = false;
-    input.focus();
+    error.hidden = !text;
+    submit.disabled = false;
+    if (input) input.focus();
   }
 
-  function enter() {
-    if (!Library.setEmail(emailInput.value)) {
-      return complain(emailInput, 'Please write your full email, with the @ sign.');
-    }
-    // A função da conta diz como seguir com este e-mail. Reembolsado: a mensagem de reembolso (ticket 28).
-    // Sem internet, segue como antes.
-    Library.account('status', { email: Library.email() }).then(function (answer) {
-      if (answer && answer.state === 'refunded') refunded();
-      else checkName();
-    }, checkName);
+  // Mostra um dos avisos de baixo (link enviado, link de senha nova, compra não achada), ou nenhum.
+  function note(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-note]'), function (el) {
+      el.hidden = el.getAttribute('data-note') !== name;
+    });
   }
 
-  function checkName() {
-    if (nameInput.value.indexOf('@') >= 0) {
-      nameInput.value = '';
-      return complain(nameInput, 'Please write only your first name here, like Mary. Your email goes in the box above.');
-    }
-    if (!Library.setName(nameInput.value)) {
-      nameInput.value = '';
-      return complain(nameInput, 'Please write your first name, like Mary.');
-    }
-    error.hidden = true;
-    go();
+  // Trocou o e-mail: a caixa da senha era do outro, volta a pedir só o e-mail.
+  emailInput.addEventListener('input', function () {
+    asked = '';
+    passwordBox.hidden = true;
+    submit.textContent = 'Continue';
+    complain('');
+    note('');
+  });
+
+  function signIn() {
+    if (!passwordInput.value) return complain('Please write your password.', passwordInput);
+    submit.disabled = true;
+    Library.signIn(asked, passwordInput.value).then(function (kept) {
+      if (kept) return go();
+      complain(BLOCKED);
+    }, function (e) {
+      if (e.status === 400) return complain('That password is not right. Try again, or tap "Forgot password?".', passwordInput);
+      complain(OFFLINE);
+    });
   }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var email = emailInput.value.trim().toLowerCase();
+    if (!/^[^\s@<>"']+@[^\s@<>"']+$/.test(email)) return complain('Please write your full email, with the @ sign.', emailInput);
+    complain('');
+    note('');
+    if (asked === email) return signIn();
+    submit.disabled = true;
+    Library.account('status', { email: email }).then(function (answer) {
+      submit.disabled = false;
+      if (answer.state === 'password') {
+        asked = email;
+        passwordBox.hidden = false;
+        submit.textContent = 'Sign in';
+        passwordInput.focus();
+      } else if (answer.state === 'link_sent') {
+        document.querySelector('[data-sent-to]').textContent = email;
+        note('sent');
+      } else if (answer.state === 'not_found') {
+        note('not-found');
+      } else if (answer.state === 'refunded') {
+        refunded();
+      } else {
+        complain(OFFLINE);
+      }
+    }, function () {
+      complain(OFFLINE);
+    });
+  });
+
+  // "Forgot password?": a função manda um Link de senha novo para o e-mail da caixa da senha.
+  forgot.addEventListener('click', function () {
+    forgot.disabled = true;
+    complain('');
+    Library.account('forgot', { email: asked }).then(function () {
+      note('forgot');
+    }, function () {
+      complain('We could not send the link. Check your internet and try again.');
+    }).then(function () { forgot.disabled = false; });
+  });
 
   // Segue para onde o comprador ia. replace: o endereço com o token do link sai do histórico.
   function go() {
@@ -69,11 +120,6 @@
     document.querySelector('[data-refunded]').hidden = false;
   }
   if (new URLSearchParams(location.search).has('refunded')) refunded();
-
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    enter();
-  });
 
   // Link de senha: o token vem depois do #, que não sai do aparelho.
   var handoff = new URLSearchParams(location.hash.slice(1));
@@ -142,10 +188,9 @@
       });
     });
   } else if (handoff.get('name') || handoff.get('email')) {
-    // Vindo da página de obrigado (links de antes da senha): o link traz o e-mail e o nome depois do #.
+    // Link de antes da senha (página de obrigado, E-mail da Library antigo), com o nome e o e-mail
+    // depois do #: cai na entrada com o e-mail preenchido. O nome não serve mais; o endereço sai do histórico.
     history.replaceState(null, '', location.pathname + location.search);
-    if (handoff.get('email')) emailInput.value = handoff.get('email');
-    if (handoff.get('name')) nameInput.value = handoff.get('name');
-    enter();   // faltando ou errado, as caixas ficam na tela com o aviso, para corrigir
+    if (handoff.get('email')) emailInput.value = handoff.get('email').trim();
   }
 })();

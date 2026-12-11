@@ -51,6 +51,14 @@ OTHER_BROWSERS = {
 }
 
 
+def sign_in(page, email):
+    """Entra pela entrada: o e-mail, depois a senha."""
+    page.get_by_label("What is your email?").fill(email)
+    page.get_by_role("button", name="Continue").click()
+    page.get_by_label("Your password").fill(PASSWORD)
+    page.get_by_role("button", name="Sign in").click()
+
+
 class Instalar(BrowserCase):
     def test_library_leads_to_the_steps_for_this_phone(self):
         mine, other = ("iPhone", "Android") if self.profile == "iphone-webkit" else ("Android", "iPhone")
@@ -84,18 +92,18 @@ class Instalar(BrowserCase):
         expect(page.get_by_role("img", name="iPhone share menu with Add to Home Screen highlighted")).to_be_visible()
         expect(page.get_by_role("img", name="Chrome menu on Android with Add to Home screen highlighted")).to_be_hidden()
 
-    def test_no_email_or_password_step_and_no_account_email(self):
+    def test_the_gold_book_asks_for_email_and_password_never_the_first_name(self):
         page = self.named_page("Maria")
         page.goto(STEPS)
 
         # tudo o que a página traz, inclusive a aba fechada e os avisos de outros aparelhos
         everything = page.locator("main").text_content().replace(SUPPORT_EMAIL, "")
-        self.assertNotRegex(everything, re.compile(r"password|sign in|your email|@", re.I))
+        self.assertNotRegex(everything, re.compile(r"first name|@", re.I))
         for phone in ("iPhone", "Android"):
             page.get_by_role("tab", name=phone).click()
             last = page.get_by_role("listitem").filter(visible=True).last
             expect(last).to_contain_text("Find the gold book on your home screen and tap it")
-            expect(last).to_contain_text("type your first name")
+            expect(last).to_contain_text("sign in with your email and password")
 
     def test_first_visit_passes_once_through_the_install_steps(self):
         for leave in ("Done, open my library", "Skip for now"):
@@ -123,8 +131,8 @@ class Instalar(BrowserCase):
                 expect(page).to_have_url(re.compile(r"/app/$"))
                 expect(page.get_by_role("heading", level=1)).to_contain_text("Maria")
 
-                page.goto("/app/welcome/")  # quem volta às boas-vindas e confirma o nome (caixas antigas) não instala de novo
-                page.get_by_role("button", name="Open my library").click()
+                page.goto("/app/welcome/")  # quem volta à entrada e entra de novo não passa pelo instalar outra vez
+                sign_in(page, "maria@example.com")
                 expect(page).to_have_url(re.compile(r"/app/$"))
 
     def test_steps_reopened_in_the_phones_own_browser_still_lead_where_the_buyer_was_going(self):
@@ -341,10 +349,9 @@ class Instalada(BrowserCase):
         icon.goto("/app/")
         expect(icon).to_have_url(re.compile(r"/app/welcome/\?next="))  # sem sessão no ícone, a entrada
         expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome")
-        # entrar com e-mail e senha (a tela é do ticket 27)
-        self.assertIs(icon.evaluate("([e, p]) => Library.signIn(e, p)", ["maria@example.com", PASSWORD]), True)
+        expect(icon.get_by_label("What is your first name?")).to_have_count(0)
+        sign_in(icon, "maria@example.com")  # o ícone não passa pelo passo a passo de instalar
 
-        icon.goto("/app/")
         expect(icon.get_by_role("heading", level=1)).to_have_text("Welcome, Maria.")
         expect(icon).to_have_url(base_url() + "/app/")
 

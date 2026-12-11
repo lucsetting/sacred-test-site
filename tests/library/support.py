@@ -64,9 +64,10 @@ _env = {"base_url": None, "playwright": None, "browsers": {}}
 class FakeSupabase:
     """O Supabase do Golden Tool, de mentira, dentro do navegador.
 
-    Responde o que a Library pede: a função da conta (`link`, `set_password`, `status`), o Auth
-    (entrar com e-mail e senha, renovar a sessão) e a tabela do Comprador da Library
-    (só a própria linha, pelo e-mail da sessão). Guarda cada pedido em self.requests.
+    Responde o que a Library pede: a função da conta (`link`, `set_password`, `status`, `forgot`),
+    o Auth (entrar com e-mail e senha, renovar a sessão) e a tabela do Comprador da Library
+    (só a própria linha, pelo e-mail da sessão). Guarda cada pedido em self.requests e cada
+    e-mail com Link de senha que a função mandaria em self.emails.
     """
 
     def __init__(self):
@@ -76,6 +77,7 @@ class FakeSupabase:
         self.access = {}  # token de acesso -> e-mail
         self.refresh = {}  # token de renovação -> {"email", "used"}: vale uma vez, e mais 10 s depois de usado
         self.requests = []  # {"method", "path", "query", "headers", "body"}
+        self.emails = []  # {"to", "kind": "link" (pedido na entrada) ou "forgot", "token"}
         self.offline = False  # True: todo pedido falha como sem internet
         self._count = 0
 
@@ -91,6 +93,12 @@ class FakeSupabase:
         token = f"link-token-{self._count}"
         self.links[token] = {"email": email, "used": False}
         return token
+
+    def inbox(self, email):
+        """O endereço do botão do último e-mail com Link de senha que chegou para este e-mail."""
+        sent = [e for e in self.emails if e["to"] == email]
+        assert sent, f"nenhum e-mail para {email}"
+        return f"/app/welcome/#link={sent[-1]['token']}"
 
     def revoke(self, email):
         """A sessão do e-mail deixa de valer no servidor (ex.: a senha mudou noutro aparelho)."""
@@ -114,15 +122,30 @@ class FakeSupabase:
             "user": {"id": f"user-{email}", "email": email},
         }
 
+    def _by_email(self, body):
+        """status e forgot, pelo e-mail digitado na entrada (o limite de um e-mail a cada 5 minutos é do servidor)."""
+        email = body.get("email")
+        email = email.strip().lower() if isinstance(email, str) else ""
+        if not email:
+            return 400, {"error": "bad_request"}
+        buyer = self.buyers.get(email)
+        active = bool(buyer) and buyer["status"] == "active"
+        if body["action"] == "forgot":
+            if active:  # o reembolsado não recebe nada, e ouve a mesma resposta
+                self.emails.append({"to": email, "kind": "forgot", "token": self.link(email)})
+            return 200, {"ok": True}
+        if not buyer:
+            return 200, {"state": "not_found"}
+        if not active:
+            return 200, {"state": "refunded"}
+        if email in self.passwords:
+            return 200, {"state": "password"}
+        self.emails.append({"to": email, "kind": "link", "token": self.link(email)})
+        return 200, {"state": "link_sent"}
+
     def _account(self, body):
-        if body.get("action") == "status":
-            email = str(body.get("email", "")).strip().lower()
-            buyer = self.buyers.get(email)
-            if not buyer:
-                return 200, {"state": "not_found"}
-            if buyer["status"] != "active":
-                return 200, {"state": "refunded"}
-            return 200, {"state": "password" if email in self.passwords else "link_sent"}
+        if body.get("action") in ("status", "forgot"):
+            return self._by_email(body)
         token = body.get("token")
         link = self.links.get(token) if isinstance(token, str) else None
         if not link:

@@ -28,7 +28,7 @@ class Reembolso(BrowserCase):
         page = self.new_page()
         page.goto("/app/")
         page.get_by_label("What is your email?").fill(" Ron@Example.com ")
-        page.get_by_role("button", name="Open my library").click()
+        page.get_by_role("button", name="Continue").click()
 
         expect(page.get_by_role("heading", level=1)).to_have_text("This purchase was refunded")
         expect(page.get_by_role("link", name=REFUND_SUPPORT)).to_be_visible()
