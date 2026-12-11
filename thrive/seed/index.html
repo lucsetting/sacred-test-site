@@ -799,7 +799,12 @@ window.__embSolta=function(){var h=window.__embHold;window.__embHold=null;(h||[]
   function withPrefill(url){
     var kE = 'src';
     if (marcaOrigem && !new RegExp('[?&]' + kE + '=').test(url)) url = addParam(url, kE, marcaOrigem);
-    return prefillEmail ? addParam(url, 'email', prefillEmail) : url;
+    if (!prefillEmail) return url;
+    url = addParam(url, 'email', prefillEmail);
+    // checkout da Digistore abre também com o primeiro nome do Lead (first_name), o mesmo nome do título da página
+    var nm = '';
+    try { nm = String((handoff && handoff.name) || localStorage.getItem('flourish_name') || '').replace(/[<>&"`]/g, '').trim().slice(0, 60); } catch (e) {}
+    return nm ? addParam(url, 'first_name', nm) : url;
   }
   // Trava do checkout (04/12/2026): o botão só sai para o nosso produto da Digistore (772944, plano do botão), sem
   // código de afiliado. Se um script de fora ou uma extensão trocou o link, volta o oficial e avisa o Nevian (link_tamper).
