@@ -65,9 +65,11 @@ class FakeSupabase:
     """O Supabase do Golden Tool, de mentira, dentro do navegador.
 
     Responde o que a Library pede: a função da conta (`link`, `set_password`, `status`, `forgot`),
-    o Auth (entrar com e-mail e senha, renovar a sessão) e a tabela do Comprador da Library
-    (só a própria linha, pelo e-mail da sessão). Guarda cada pedido em self.requests e cada
-    e-mail com Link de senha que a função mandaria em self.emails.
+    o Auth (entrar com e-mail e senha, renovar a sessão, sair), a tabela do Comprador da Library
+    (só a própria linha, pelo e-mail da sessão, mesmo reembolsado) e a da Conta (só a própria linha,
+    e só enquanto o comprador for `active`, como a segurança de linha do schema.sql do golden-tool).
+    Guarda cada pedido em self.requests e cada e-mail com Link de senha que a função mandaria em
+    self.emails.
     """
 
     def __init__(self):
@@ -76,6 +78,7 @@ class FakeSupabase:
         self.passwords = {}  # e-mail -> senha da conta no Auth
         self.access = {}  # token de acesso -> e-mail
         self.refresh = {}  # token de renovação -> {"email", "used"}: vale uma vez, e mais 10 s depois de usado
+        self.accounts = {}  # e-mail -> o estado da Library guardado na Conta
         self.requests = []  # {"method", "path", "query", "headers", "body"}
         self.emails = []  # {"to", "kind": "link" (pedido na entrada) ou "forgot", "token"}
         self.offline = False  # True: todo pedido falha como sem internet
@@ -105,6 +108,10 @@ class FakeSupabase:
         self.access = {t: owner for t, owner in self.access.items() if owner != email}
         self.refresh = {t: entry for t, entry in self.refresh.items() if entry["email"] != email}
 
+    def user_id(self, email):
+        """O id da conta do e-mail no Auth (o que a Library manda ao gravar a Conta)."""
+        return f"user-{email}"
+
     def calls(self, path):
         """Os pedidos feitos a este caminho (ex.: "/auth/v1/token")."""
         return [r for r in self.requests if r["path"] == path]
@@ -119,7 +126,7 @@ class FakeSupabase:
         self.refresh[refresh] = {"email": email, "used": None}
         return 200, {
             "access_token": access, "token_type": "bearer", "expires_in": 3600, "refresh_token": refresh,
-            "user": {"id": f"user-{email}", "email": email},
+            "user": {"id": self.user_id(email), "email": email},
         }
 
     def _by_email(self, body):
@@ -186,12 +193,30 @@ class FakeSupabase:
                     entry["used"] = entry["used"] or time.monotonic()
                     return self._session(entry["email"])
                 return 400, {"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}
-        if path == "/rest/v1/library_buyers" and method == "GET" and headers.get("apikey") == SUPABASE_KEY:
+        if path == "/auth/v1/logout" and method == "POST" and headers.get("apikey") == SUPABASE_KEY:
+            # scope=local: só a sessão deste aparelho deixa de valer
+            access = headers.get("authorization", "").removeprefix("Bearer ")
+            if self.access.pop(access, None) is None:
+                return 401, {"code": 401, "msg": "invalid JWT"}
+            self.refresh.pop(access.replace("access-", "refresh-"), None)
+            return 204, None
+        if path.startswith("/rest/v1/") and headers.get("apikey") == SUPABASE_KEY:
             email = self.access.get(headers.get("authorization", "").removeprefix("Bearer "))
             if not email:
                 return 401, {"code": "PGRST301", "message": "JWT expired"}
             mine = self.buyers.get(email)  # a política só deixa ler a própria linha, mesmo reembolsado
-            return 200, [{column: mine[column] for column in query.get("select", "name").split(",")}] if mine else []
+            if path == "/rest/v1/library_buyers" and method == "GET":
+                return 200, [{column: mine[column] for column in query.get("select", "name").split(",")}] if mine else []
+            active = bool(mine) and mine["status"] == "active"
+            if path == "/rest/v1/library_accounts" and method == "GET":
+                return 200, [{"state": self.accounts[email]}] if active and email in self.accounts else []
+            upsert = "resolution=merge-duplicates" in headers.get("prefer", "")
+            if path == "/rest/v1/library_accounts" and method == "POST" and upsert:
+                if not active or body.get("user_id") != self.user_id(email) or not isinstance(body.get("state"), dict):
+                    return 403, {"code": "42501", "message": "new row violates row-level security policy"}
+                # O jsonb do Postgres não guarda a ordem das chaves.
+                self.accounts[email] = json.loads(json.dumps(body["state"], sort_keys=True))
+                return 201, None
         return 404, {"message": f"Supabase de mentira não conhece {method} {path}"}
 
     def _handle(self, route):
@@ -214,7 +239,7 @@ class FakeSupabase:
         query = dict(parse_qsl(url.query))
         self.requests.append({"method": request.method, "path": url.path, "query": query, "headers": headers, "body": body})
         status, answer = self._answer(request.method, url.path, query, headers, body or {})
-        route.fulfill(status=status, headers=cors, content_type="application/json", body=json.dumps(answer))
+        route.fulfill(status=status, headers=cors, content_type="application/json", body="" if answer is None else json.dumps(answer))
 
 
 def configure(base_url):
@@ -321,6 +346,13 @@ class BrowserCase(unittest.TestCase):
         page = self.new_page(now)
         page.goto(f"{address}#link={self.supabase.link(email)}")
         return page
+
+    def until(self, page, check, what):
+        """Espera check() ficar verdadeiro, ex.: a Conta no Supabase de mentira (ela grava em segundo plano)."""
+        deadline = time.monotonic() + 5
+        while not check():
+            self.assertLess(time.monotonic(), deadline, what)
+            page.wait_for_timeout(50)
 
     def create_password(self, page, password=PASSWORD):
         """Na tela "Create your password", escreve a senha e confirma."""

@@ -76,7 +76,7 @@ class Entrada(BrowserCase):
         self.assertGreater(cover.evaluate("img => img.decode().then(() => img.naturalWidth)"), 0)
         support = page.get_by_role("link", name=SUPPORT_EMAIL)
         expect(support).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
-        for gone in ("Signed in as", "password", "Sign out", "Prayer Wall", "Circle Room", "surprise gift"):
+        for gone in ("Signed in as", "password", "Prayer Wall", "Circle Room", "surprise gift"):  # "Sign out": ticket 29
             expect(page.get_by_text(gone)).to_have_count(0)
 
     def test_every_shortcut_on_every_page_opens_something(self):

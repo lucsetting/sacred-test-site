@@ -70,9 +70,10 @@ class Ajuda(BrowserCase):
         return page
 
     def watch_network(self, page):
-        """Lista que recebe o endereço de tudo o que a página pedir à rede daqui em diante."""
+        """Lista que recebe o endereço de tudo o que a página pedir à rede daqui em diante,
+        fora a Conta do comprador, que recebe a cópia do estado a cada mudança (ticket 29)."""
         asked = []
-        page.on("request", lambda request: asked.append(request.url))
+        page.on("request", lambda request: "/rest/v1/library_accounts" in request.url or asked.append(request.url))
         return asked
 
     def email_opened(self, page):
