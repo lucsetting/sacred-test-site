@@ -336,8 +336,17 @@
     leave();
     return;
   }
-  // Sessão vencida: renova agora, e a recusada leva à entrada.
-  if (readSession()) Library.token().catch(function () {});
+  // A cada página aberta com sessão: pergunta a situação do Comprador da Library (Library.rest renova a
+  // sessão vencida, e a recusada leva à entrada). Reembolsado (ticket 28): a sessão sai e a entrada mostra
+  // a mensagem de reembolso. Sem internet, a Library continua aberta.
+  if (readSession()) {
+    Library.rest('/rest/v1/library_buyers?select=status').then(function (rows) {
+      if (!rows || !rows[0] || rows[0].status !== 'refunded') return;
+      writeSession(null);
+      document.documentElement.style.display = 'none';
+      location.replace(WELCOME + '?refunded');
+    }, function () {});
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { Library.fill(); });

@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent.parent
 APP = ROOT / "app"
 SUPPORT_EMAIL = "support@mail.newsmethod1.online"
+# O suporte dos e-mails do Sacred Test (responder ao E-mail da Library), que a mensagem de reembolso mostra (ticket 28).
+REFUND_SUPPORT = "support@thesacredtest.com"
 TIMEZONE = "America/New_York"
 
 # perfil -> (motor, aparelho do Playwright)
@@ -62,7 +64,7 @@ _env = {"base_url": None, "playwright": None, "browsers": {}}
 class FakeSupabase:
     """O Supabase do Golden Tool, de mentira, dentro do navegador.
 
-    Responde o que a Library pede: a função da conta (`link`, `set_password`), o Auth
+    Responde o que a Library pede: a função da conta (`link`, `set_password`, `status`), o Auth
     (entrar com e-mail e senha, renovar a sessão) e a tabela do Comprador da Library
     (só a própria linha, pelo e-mail da sessão). Guarda cada pedido em self.requests.
     """
@@ -113,6 +115,14 @@ class FakeSupabase:
         }
 
     def _account(self, body):
+        if body.get("action") == "status":
+            email = str(body.get("email", "")).strip().lower()
+            buyer = self.buyers.get(email)
+            if not buyer:
+                return 200, {"state": "not_found"}
+            if buyer["status"] != "active":
+                return 200, {"state": "refunded"}
+            return 200, {"state": "password" if email in self.passwords else "link_sent"}
         token = body.get("token")
         link = self.links.get(token) if isinstance(token, str) else None
         if not link:
@@ -157,8 +167,8 @@ class FakeSupabase:
             email = self.access.get(headers.get("authorization", "").removeprefix("Bearer "))
             if not email:
                 return 401, {"code": "PGRST301", "message": "JWT expired"}
-            mine = self.buyers.get(email)
-            return 200, [{"name": mine["name"]}] if mine else []
+            mine = self.buyers.get(email)  # a política só deixa ler a própria linha, mesmo reembolsado
+            return 200, [{column: mine[column] for column in query.get("select", "name").split(",")}] if mine else []
         return 404, {"message": f"Supabase de mentira não conhece {method} {path}"}
 
     def _handle(self, route):

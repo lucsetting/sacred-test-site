@@ -2,7 +2,7 @@
    com o e-mail já preenchido; a senha criada, entra com e-mail e senha e volta para a página que
    foi aberta. Na primeira vez no aparelho, o caminho passa uma vez pelo passo a passo de instalar.
    Sem o link, as caixas antigas de e-mail e primeiro nome (o ticket 27 troca pela entrada com senha);
-   elas não abrem a Library sem sessão. */
+   elas não abrem a Library sem sessão. Compra reembolsada: a mensagem de reembolso (ticket 28). */
 (function () {
   'use strict';
 
@@ -27,6 +27,15 @@
     if (!Library.setEmail(emailInput.value)) {
       return complain(emailInput, 'Please write your full email, with the @ sign.');
     }
+    // A função da conta diz como seguir com este e-mail. Reembolsado: a mensagem de reembolso (ticket 28).
+    // Sem internet, segue como antes.
+    Library.account('status', { email: Library.email() }).then(function (answer) {
+      if (answer && answer.state === 'refunded') refunded();
+      else checkName();
+    }, checkName);
+  }
+
+  function checkName() {
     if (nameInput.value.indexOf('@') >= 0) {
       nameInput.value = '';
       return complain(nameInput, 'Please write only your first name here, like Mary. Your email goes in the box above.');
@@ -51,6 +60,15 @@
     }
     location.replace(next);
   }
+
+  // Compra reembolsada (ticket 28): a Library fecha, com o e-mail do suporte. Vem da resposta do status na
+  // entrada, ou de library.js, que tira a sessão de quem foi reembolsado e traz para ?refunded.
+  function refunded() {
+    document.querySelector('[data-entry]').hidden = true;
+    document.querySelector('[data-create]').hidden = true;
+    document.querySelector('[data-refunded]').hidden = false;
+  }
+  if (new URLSearchParams(location.search).has('refunded')) refunded();
 
   form.addEventListener('submit', function (event) {
     event.preventDefault();
