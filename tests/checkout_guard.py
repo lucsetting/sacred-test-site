@@ -79,7 +79,32 @@ async def suite(bt_type, dev, tag):
     u, _, bt = await visit(ctx, B + "/?utm_source=FB", act=f"var a=document.querySelector('a[data-buy]'); a.href='https://evil.example/pay?cid={CID}'; a.click()")
     check(f"[{tag}] raiz: link trocado volta ao oficial, cid fica", u and "/product/772944" in u and q(u).get("cid") == [CID] and q(u).get("utm_source") == ["FB"], u)
     check(f"[{tag}] raiz: avisa o Nevian (link_tamper)", any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
+    await seed_lead_name(b, dev, tag)
     await b.close()
+
+# Checkout da Seed abre com o nome do Lead (#21): first_name junto do email, sem link_tamper.
+# Cada caso num contexto novo, porque o nome e o e-mail ficam no localStorage.
+SEED_PLANS = {"27": "1576043", "47": "1591864", "77": "1591865", "100": "1591866"}
+async def seed_lead_name(b, dev, tag):
+    S = B + "/thrive/seed/?utm_source=FB&fbclid=abc"
+    click = lambda amt: f"document.querySelector('#seeds a.seed-cta[data-amt=\"{amt}\"]').click()"
+    async def case(setup, amt):
+        ctx = await b.new_context(**dev, locale="en-US", timezone_id="America/New_York")
+        r = await visit(ctx, S, setup=setup, act=click(amt))
+        await ctx.close()
+        return r
+    lead = "localStorage.setItem('flourish_email','lead@example.com');localStorage.setItem('flourish_name','Zoë');"
+    for amt, plan in SEED_PLANS.items():
+        u, _, bt = await case(lead, amt)
+        check(f"[{tag}] seed com Lead: ${amt} leva email e first_name", u and q(u).get("plan") == [plan] and q(u).get("email") == ["lead@example.com"] and q(u).get("first_name") == ["Zoë"], u)
+        check(f"[{tag}] seed com Lead: ${amt} sem link_tamper", not any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
+    # sem nome guardado: sai sem first_name, o resto igual
+    u, _, bt = await case("localStorage.setItem('flourish_email','lead@example.com');", "47")
+    check(f"[{tag}] seed sem nome: sem first_name, com email", u and q(u).get("plan") == ["1591864"] and q(u).get("email") == ["lead@example.com"] and "first_name" not in q(u), u)
+    check(f"[{tag}] seed sem nome: sem link_tamper", not any(x[:2] == ["event", "link_tamper"] for x in bt), bt)
+    # nome que vem do quiz (flourish_offer), sem nada no localStorage
+    u, _, _ = await case("sessionStorage.setItem('flourish_offer',JSON.stringify({name:'Grace',email:'lead@example.com'}));", "77")
+    check(f"[{tag}] seed com Lead do quiz: first_name do quiz", u and q(u).get("plan") == ["1591865"] and q(u).get("email") == ["lead@example.com"] and q(u).get("first_name") == ["Grace"], u)
 
 async def main():
     async with async_playwright() as p:
