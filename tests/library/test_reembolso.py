@@ -18,8 +18,9 @@ class Reembolso(BrowserCase):
 
         expect(page).to_have_url(base_url() + "/app/welcome/?refunded")
         expect(page.get_by_role("heading", level=1)).to_have_text("This purchase was refunded")
-        message = page.locator("[data-refunded]")
-        expect(message.get_by_role("link", name=SUPPORT_EMAIL)).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
+        support = page.get_by_role("link", name=SUPPORT_EMAIL)
+        expect(support).to_have_count(1)  # o suporte aparece uma vez só, no rodapé
+        expect(support).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
         self.assertIsNone(page.evaluate("() => Library.session()"))
         # a sessão saiu: a Library não abre mais neste aparelho
         page.goto("/app/")
@@ -33,7 +34,8 @@ class Reembolso(BrowserCase):
         page.get_by_role("button", name="Continue").click()
 
         expect(page.get_by_role("heading", level=1)).to_have_text("This purchase was refunded")
-        expect(page.locator("[data-refunded]").get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
+        expect(page.get_by_role("link", name=SUPPORT_EMAIL)).to_have_count(1)
+        expect(page.get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
         expect(page.get_by_label("What is your email?")).to_be_hidden()
         calls = self.supabase.calls("/functions/v1/library-account")
         self.assertEqual([r["body"] for r in calls], [{"action": "status", "email": "ron@example.com"}])
