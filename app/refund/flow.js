@@ -792,7 +792,7 @@ Library.refundFlow = {
       {
        "value": "still_hard",
        "label": "It is still hard every time",
-       "reply": "We are sorry. There is no password to remember: your library opens from the link you received. We can also send you that link again ourselves, if you ask a few screens from now."
+       "reply": "We are sorry. Your library opens with the email you bought with and your password. If you forget the password, tap \"Forgot password?\" and a new link comes to your email. We can also send you a link ourselves, if you ask a few screens from now."
       },
       {
        "value": "helper",
