@@ -9,7 +9,7 @@ import unittest
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from support import APP, REFUND_SUPPORT, ROOT, SUPPORT_EMAIL
+from support import APP, OLD_SUPPORT, ROOT, SUPPORT_EMAIL
 
 OLD_LIBRARY = ("hotmart", "myblessingslibrary", "/_next/", "/api/")
 EMAIL = re.compile(r"[A-Za-z0-9._+-]+(?:@|%40|&#64;|&#x40;)[A-Za-z0-9.-]+\.[A-Za-z]{2,}", re.I)
@@ -83,9 +83,10 @@ class Scan(unittest.TestCase):
 
     def test_no_email_but_support(self):
         found = []
-        support = (SUPPORT_EMAIL, REFUND_SUPPORT)
-        made_up = support + ("example.com",)  # testes e ferramenta podem inventar endereços de exemplo
-        for folder, allowed in ((APP, support), (ROOT / "tools", made_up), (ROOT / "tests", made_up)):
+        # Testes e ferramenta podem inventar endereços de exemplo, e a ferramenta de importação conhece o
+        # suporte da Library antiga, que ela tira das páginas capturadas. A Library só mostra o SUPPORT_EMAIL.
+        made_up = (SUPPORT_EMAIL, OLD_SUPPORT, "example.com")
+        for folder, allowed in ((APP, (SUPPORT_EMAIL,)), (ROOT / "tools", made_up), (ROOT / "tests", made_up)):
             for file, text in text_files(folder):
                 foreign = [e for e in EMAIL.findall(text) if not e.lower().endswith(allowed)]
                 if foreign:

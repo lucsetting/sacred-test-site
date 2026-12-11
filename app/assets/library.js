@@ -266,7 +266,7 @@
   }
 
   var Library = {
-    supportEmail: 'support@mail.newsmethod1.online',
+    supportEmail: 'support@thesacredtest.com',
 
     get: function (key, fallback) {
       var state = read();

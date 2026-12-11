@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from support import ROOT, SUPPORT_EMAIL
+from support import OLD_SUPPORT, ROOT
 
 TOOL = ROOT / "tools" / "library-import" / "clean_page.py"
 NAME = "Rosa"
@@ -31,7 +31,7 @@ CAPTURED = (
     '<a href="/api/file/time-to-flourish/faith-abundance-blueprint.pdf?dl=1">Save it</a>'
     '<a href="https://pay.hotmart.com/X1?off=a&amp;email=buyer%40example.com&amp;sck=app" class="btn-gold">Buy it</a>'
     '<footer><p>Signed in as <span class="break-all">buyer@example.com</span></p>'
-    '<p>Need help? Write to<!-- --> <a class="underline" href="mailto:' + SUPPORT_EMAIL + '">' + SUPPORT_EMAIL + "</a></p>"
+    '<p>Need help? Write to<!-- --> <a class="underline" href="mailto:' + OLD_SUPPORT + '">' + OLD_SUPPORT + "</a></p>"
     "</footer></main><!--$--><!--/$-->"
     '<script src="/_next/static/chunks/c.js?dpl=dpl_x" id="_R_" async=""></script>'
     '<script>self.__next_f.push([1,"Rosa buyer@example.com /api/journey"])</script></body></html>'

@@ -17,9 +17,10 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 APP = ROOT / "app"
-SUPPORT_EMAIL = "support@mail.newsmethod1.online"
-# O suporte dos e-mails do Sacred Test (responder ao E-mail da Library), que a mensagem de reembolso mostra (ticket 28).
-REFUND_SUPPORT = "support@thesacredtest.com"
+# O único e-mail que a Library mostra (decisão do dono): rodapé, compra não achada, reembolso, página de obrigado.
+SUPPORT_EMAIL = "support@thesacredtest.com"
+# O da Library antiga, que só aparece nas páginas capturadas: tools/library-import troca por data-support.
+OLD_SUPPORT = "support@mail.newsmethod1.online"
 TIMEZONE = "America/New_York"
 
 # perfil -> (motor, aparelho do Playwright)

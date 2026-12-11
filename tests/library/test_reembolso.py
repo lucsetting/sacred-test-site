@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import expect
 
-from support import PASSWORD, REFUND_SUPPORT, BrowserCase, base_url
+from support import PASSWORD, SUPPORT_EMAIL, BrowserCase, base_url
 
 
 class Reembolso(BrowserCase):
@@ -17,7 +17,8 @@ class Reembolso(BrowserCase):
 
         expect(page).to_have_url(base_url() + "/app/welcome/?refunded")
         expect(page.get_by_role("heading", level=1)).to_have_text("This purchase was refunded")
-        expect(page.get_by_role("link", name=REFUND_SUPPORT)).to_have_attribute("href", "mailto:" + REFUND_SUPPORT)
+        message = page.locator("[data-refunded]")
+        expect(message.get_by_role("link", name=SUPPORT_EMAIL)).to_have_attribute("href", "mailto:" + SUPPORT_EMAIL)
         self.assertIsNone(page.evaluate("() => Library.session()"))
         # a sessão saiu: a Library não abre mais neste aparelho
         page.goto("/app/")
@@ -31,7 +32,7 @@ class Reembolso(BrowserCase):
         page.get_by_role("button", name="Continue").click()
 
         expect(page.get_by_role("heading", level=1)).to_have_text("This purchase was refunded")
-        expect(page.get_by_role("link", name=REFUND_SUPPORT)).to_be_visible()
+        expect(page.locator("[data-refunded]").get_by_role("link", name=SUPPORT_EMAIL)).to_be_visible()
         expect(page.get_by_label("What is your email?")).to_be_hidden()
         calls = self.supabase.calls("/functions/v1/library-account")
         self.assertEqual([r["body"] for r in calls], [{"action": "status", "email": "ron@example.com"}])
