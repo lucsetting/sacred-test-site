@@ -10,6 +10,10 @@ O funil de venda do Time To Flourish e a Library que o comprador recebe depois d
 O pagamento do Time To Flourish, no valor que o comprador escolhe.
 _Avoid_: preço, compra, ticket
 
+**Lead**:
+Quem deixou o primeiro nome e o e-mail na `/thrive`. Só o Lead que paga a Seed com esse mesmo e-mail recebe a Library (ADR 0003).
+_Avoid_: cadastro, contato, inscrito
+
 **Family Blessing**:
 Oração com o primeiro nome de alguém que o comprador ama, uma para cada nome (até 3). Era uma segunda Seed; desde 04/12/2026 abre para todos na Library.
 _Avoid_: segunda semente, upsell da família
@@ -27,6 +31,10 @@ _Avoid_: entregável, área de membros, app, My Blessings Library antigo
 **Conta**:
 O que um e-mail guarda na Library: primeiro nome, Mornings, Journal e o que foi escrito ou marcado nos produtos. Desde 04/12/2026 qualquer e-mail entra (a compra ainda não é conferida). A conta vive só no aparelho: outro e-mail no mesmo celular abre outra conta ("Use another email", no rodapé), e outro aparelho começa vazio.
 _Avoid_: login, cadastro, usuário
+
+**E-mail da Library**:
+O e-mail que o Lead recebe quando paga a Seed, de "The Sacred Test", com o link pessoal que abre a Library já com o nome e o e-mail dele.
+_Avoid_: entregável, e-mail de acesso, e-mail do Golden Tool
 
 **Página de obrigado**:
 Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Um botão abre a Library já com o e-mail e o primeiro nome dele, sem passar pelas caixas da entrada.
