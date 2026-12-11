@@ -29,12 +29,20 @@ O lugar onde o comprador abre tudo o que recebeu, em `/app`.
 _Avoid_: entregável, área de membros, app, My Blessings Library antigo
 
 **Conta**:
-O que um e-mail guarda na Library: primeiro nome, Mornings, Journal e o que foi escrito ou marcado nos produtos. Desde 04/12/2026 qualquer e-mail entra (a compra ainda não é conferida). A conta vive só no aparelho: outro e-mail no mesmo celular abre outra conta ("Use another email", no rodapé), e outro aparelho começa vazio.
+O que um Comprador da Library guarda: primeiro nome, Mornings, Journal e o que foi escrito ou marcado nos produtos. Fica no servidor e abre em qualquer aparelho com o e-mail e a senha (ADR 0004).
 _Avoid_: login, cadastro, usuário
 
 **E-mail da Library**:
-O e-mail que o Lead recebe quando paga a Seed, de "The Sacred Test", com o link pessoal que abre a Library já com o nome e o e-mail dele.
+O e-mail que o Comprador da Library recebe de "The Sacred Test", com o Link de senha para criar a senha da Conta.
 _Avoid_: entregável, e-mail de acesso, e-mail do Golden Tool
+
+**Comprador da Library**:
+O Lead que pagou a Seed com o mesmo e-mail, ou um dos que compraram antes de 10/12/2026 e foram incluídos. Só ele cria senha e entra na Library; quem pede reembolso ou chargeback deixa de entrar.
+_Avoid_: cliente, assinante, membro
+
+**Link de senha**:
+O link pessoal, no E-mail da Library ou pedido na entrada, que deixa o Comprador da Library criar a senha sem digitar mais nada. Vale até a senha ser criada; "Forgot password?" manda outro para trocar a senha.
+_Avoid_: magic link, link de acesso, convite
 
 **Página de obrigado**:
 Onde a KashPay deixa o comprador depois da compra (`/thank-you/`). Um botão abre a Library já com o e-mail e o primeiro nome dele, sem passar pelas caixas da entrada.
