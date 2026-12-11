@@ -1,7 +1,8 @@
 /* Estado da Library. Único lugar que toca o armazenamento do navegador:
    uma chave guardando um JSON com o estado, outra com a sessão do Supabase Auth.
    As páginas leem e gravam por window.Library. Carregado no <head>, antes de a
-   página pintar: sem sessão, a página leva à entrada (ADR 0004). */
+   página pintar: sem sessão, a página leva à entrada (ADR 0004). O estado é a
+   cópia da Conta, no servidor: desce ao abrir e sobe depois de cada mudança. */
 (function () {
   'use strict';
 
@@ -17,6 +18,10 @@
   // Journal, pedido da Seed de volta, linhas escritas nos produtos e nomes do Family Blessing:
   // o que o comprador escreve nunca vai para a reserva.
   var PRIVATE = ['journal', 'refund', 'notes', 'family'];
+
+  // Do aparelho, nunca da Conta: de quem é a cópia, o passo a passo de instalar e a primeira visita
+  // já vistos neste aparelho, e a marca de mudança que ainda não subiu para a Conta.
+  var DEVICE = ['email', 'install', 'seen', 'unsynced'];
 
   // O armazenamento local do aparelho, ou null quando o navegador o recusa
   // (tocar nele lança erro, ou nem a primeira gravação entra).
@@ -91,7 +96,15 @@
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
-  // A sessão do Supabase Auth: { email, access_token, refresh_token, expires_at (segundos) }. Fica no
+  // JSON com as chaves em ordem: o servidor (jsonb) não guarda a ordem em que elas foram escritas.
+  function canon(value) {
+    return JSON.stringify(value, function (key, v) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+      return Object.keys(v).sort().reduce(function (sorted, k) { sorted[k] = v[k]; return sorted; }, {});
+    });
+  }
+
+  // A sessão do Supabase Auth: { email, user_id, access_token, refresh_token, expires_at (segundos) }. Fica no
   // armazenamento do aparelho; sem ele, só na memória desta página, nunca na reserva (window.name):
   // quem tem a sessão abre a Conta.
   var sessionMemory = null;
@@ -102,7 +115,7 @@
       try { session = parse(store.getItem(SESSION)); } catch (e) { session = null; }
     }
     return session && typeof session.access_token === 'string' && typeof session.refresh_token === 'string' &&
-      typeof session.expires_at === 'number' && cleanEmail(session.email) ? session : null;
+      typeof session.expires_at === 'number' && typeof session.user_id === 'string' && cleanEmail(session.email) ? session : null;
   }
 
   // Devolve true só quando o aparelho guardou de verdade.
@@ -147,6 +160,7 @@
     }).then(function (data) {
       return {
         email: cleanEmail(data && data.user && data.user.email),
+        user_id: data && data.user && data.user.id,
         access_token: data && data.access_token,
         refresh_token: data && data.refresh_token,
         expires_at: Date.now() / 1000 + Number(data && data.expires_in)
@@ -182,6 +196,75 @@
     return renewing;
   }
 
+  // A Conta: o estado sem as chaves do aparelho.
+  function conta(state) {
+    var out = {};
+    Object.keys(state).forEach(function (key) {
+      if (DEVICE.indexOf(key) < 0) out[key] = state[key];
+    });
+    return out;
+  }
+
+  var edits = 0;       // mudanças feitas nesta página: a Conta que desce no meio de uma não a apaga
+  var pushing = null;  // a gravação em andamento
+  var again = false;   // mudou de novo durante ela: grava outra vez quando ela terminar
+
+  // Grava a Conta inteira com a cópia do aparelho (a última gravação vence). Nunca rejeita: sem
+  // internet, a marca `unsynced` fica e a cópia sobe quando a internet voltar ou a Library abrir.
+  function push() {
+    if (pushing) {
+      again = true;
+      return pushing;
+    }
+    var session = readSession();
+    var state = read();
+    if (!session || session.email !== cleanEmail(state.email)) return Promise.resolve();
+    var sent = conta(state);
+    pushing = Library.rest('/rest/v1/library_accounts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: session.user_id, state: sent, updated_at: new Date().toISOString() })
+    }).then(function () {
+      var now = read();
+      if (now.unsynced && canon(conta(now)) === canon(sent)) {
+        delete now.unsynced;
+        write(now);
+      }
+    }, function () {}).then(function () {
+      pushing = null;
+      if (!again) return;
+      again = false;
+      return push();
+    });
+    return pushing;
+  }
+
+  // Com mudança que ainda não subiu, ela sobe; senão a Conta desce e substitui a cópia, e a página
+  // se redesenha. Conta vazia: sobe o que o aparelho tem. Resolve false quando a Conta estava vazia,
+  // true nos outros casos (sem internet, fica a cópia do aparelho).
+  function sync() {
+    if (read().unsynced) return push().then(function () { return true; });
+    var email = cleanEmail(read().email);
+    var at = edits;
+    return Library.rest('/rest/v1/library_accounts?select=state').then(function (rows) {
+      var state = read();
+      var session = readSession();
+      if (!session || session.email !== email || cleanEmail(state.email) !== email) return true;  // outra conta entrou
+      if (edits !== at || state.unsynced) return push().then(function () { return true; });
+      var saved = rows && rows[0] && rows[0].state;
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return push().then(function () { return false; });
+      var next = conta(saved);
+      ['email', 'install', 'seen'].forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(state, key)) next[key] = state[key];
+      });
+      // As páginas já se redesenham quando voltam a aparecer: assim a Conta que desceu aparece na hora.
+      if (canon(next) !== canon(state) && write(next) && !document.hidden) {
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      return true;
+    }, function () { return true; });
+  }
+
   var Library = {
     supportEmail: 'support@mail.newsmethod1.online',
 
@@ -192,10 +275,20 @@
 
     // Grava e devolve se o aparelho guardou. false: o valor some ao fechar a
     // aba (ou a página, para Journal e pedido), e a página avisa o comprador.
+    // Com a sessão de quem é a cópia, a mudança sobe para a Conta em segundo plano.
     set: function (key, value) {
       var state = read();
+      var session = readSession();
+      var changed = DEVICE.indexOf(key) < 0 && canon(state[key]) !== canon(value) &&
+        !!session && session.email === cleanEmail(state.email);
       state[key] = value;
-      return write(state);
+      if (changed) {
+        state.unsynced = true;
+        edits++;
+      }
+      var kept = write(state);
+      if (changed) push();
+      return kept;
     },
 
     name: function () { return cleanName(Library.get('name', '')); },
@@ -247,17 +340,44 @@
     session: readSession,
 
     // Entra com e-mail e senha no Supabase Auth: guarda a sessão, passa o aparelho para a conta desse
-    // e-mail (setEmail) e escreve o nome do Comprador da Library. Resolve true quando o aparelho guardou
-    // a sessão, false quando não guardou (ela vale só nesta página). Rejeita com .status: 400 e-mail ou
-    // senha errados, 0 sem internet.
+    // e-mail (setEmail) e baixa a Conta; na primeira entrada, com a Conta vazia, sobe o que o aparelho
+    // já tinha para esse e-mail. Resolve true quando o aparelho guardou a sessão, false quando não
+    // guardou (ela vale só nesta página). Rejeita com .status: 400 e-mail ou senha errados, 0 sem internet.
     signIn: function (email, password) {
       return grant('password', { email: email, password: password }).then(function (session) {
         var kept = writeSession(session);
         Library.setEmail(session.email);
-        // O nome vem da compra (library_buyers, só a própria linha). Sem internet agora, fica o do aparelho.
-        return Library.rest('/rest/v1/library_buyers?select=name').then(function (rows) {
-          if (rows && rows[0]) Library.setName(rows[0].name);
-        }, function () {}).then(function () { return kept; });
+        // O nome vem da compra (library_buyers, só a própria linha), a menos que a Conta já traga um.
+        // Sem internet agora, fica o do aparelho.
+        return sync().then(function (fromConta) {
+          if (fromConta && Library.name()) return;
+          return Library.rest('/rest/v1/library_buyers?select=name').then(function (rows) {
+            if (rows && rows[0]) Library.setName(rows[0].name);
+          }, function () {});
+        }).then(function () {
+          return pushing;  // a página seguinte abre com a Conta já gravada
+        }).then(function () { return kept; });
+      });
+    },
+
+    // Sai: sobe antes o que ainda não subiu, encerra a sessão no servidor (só a deste aparelho) e apaga a
+    // cópia do aparelho, para o Journal não ficar nele. Resolve false, sem sair, quando há mudança que
+    // ainda não subiu e a internet não deixa subir agora.
+    signOut: function () {
+      return (read().unsynced ? push() : Promise.resolve()).then(function () {
+        if (read().unsynced) return false;
+        var session = readSession();
+        var ended = session ? call('/auth/v1/logout?scope=local', {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }
+        }) : Promise.resolve();
+        return ended.catch(function () {}).then(function () {
+          var install = read().install;   // instalar é do aparelho, como em setEmail
+          writeSession(null);
+          memory = {};
+          write(install ? { install: install } : {});
+          return true;
+        });
       });
     },
 
@@ -336,8 +456,12 @@
     leave();
     return;
   }
-  // Sessão vencida: renova agora, e a recusada leva à entrada.
-  if (readSession()) Library.token().catch(function () {});
+  // Ao abrir, a Conta desce (ou sobe o que ficou sem subir). Sessão vencida: renova antes, e a
+  // recusada leva à entrada. Sem internet, fica a cópia do aparelho, que sobe quando ela voltar.
+  if (readSession()) sync();
+  window.addEventListener('online', function () {
+    if (readSession()) sync();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { Library.fill(); });

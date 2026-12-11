@@ -47,4 +47,20 @@
 
   // A página pode ficar aberta de um dia para o outro (Library instalada no celular).
   Library.onShow(render);
+
+  // "Sign out", no rodapé (que vem depois deste script). Sem internet e com mudança que ainda não
+  // subiu para a Conta, não sai: avisa, para nada se perder.
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-sign-out]');
+    if (!button) return;
+    button.disabled = true;
+    Library.signOut().then(function (out) {
+      if (out) return location.replace('/app/welcome/');
+      button.disabled = false;
+      var warning = document.querySelector('[data-sign-out-error]');
+      warning.textContent = 'You are offline, and your latest changes are only on this phone. ' +
+        'Connect to the internet and tap Sign out again.';
+      warning.hidden = false;
+    });
+  });
 })();

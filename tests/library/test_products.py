@@ -294,7 +294,7 @@ class Products(BrowserCase):
         expect(note).to_have_value("new line")
         expect(day).to_be_checked()
 
-    def test_written_lines_and_marked_days_stay_on_this_phone_only(self):
+    def test_written_lines_and_marked_days_follow_the_conta_to_another_phone(self):
         page = self.named_page("Maria")
         page.goto("/app/p/key-to-prosperity/practice/")
         page.locator('textarea[data-note="kp-practice-d1-a"]').fill("My kitchen table, and my sister.")
@@ -304,8 +304,11 @@ class Products(BrowserCase):
         expect(page.locator('input[data-track="kp-practice-21"][value="1"]')).to_be_checked()
         # o que o comprador escreve nunca vai para a reserva da aba (window.name)
         self.assertNotIn("kitchen", page.evaluate("window.name"))
+        conta = self.supabase.accounts
+        self.until(page, lambda: "kp-practice-21" in conta.get("maria@example.com", {}).get("tracks", {}), "as marcas subiram")
 
-        self.new_device()
+        self.new_device()  # outro celular
         page = self.named_page("Maria")
         page.goto("/app/p/key-to-prosperity/practice/")
-        expect(page.locator('textarea[data-note="kp-practice-d1-a"]')).to_have_value("")
+        expect(page.locator('textarea[data-note="kp-practice-d1-a"]')).to_have_value("My kitchen table, and my sister.")
+        expect(page.locator('input[data-track="kp-practice-21"][value="1"]')).to_be_checked()

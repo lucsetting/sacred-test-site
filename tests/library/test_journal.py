@@ -1,5 +1,6 @@
 """Journal: as três linhas da manhã, a linha da noite e os dias passados (ticket 6)."""
 import re
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
 
@@ -160,12 +161,12 @@ class Journal(BrowserCase):
         page.goto("/app/")
         self.assertEqual(page.evaluate(days), 2)
 
-    def test_journal_stays_on_the_phone_and_has_no_prayer_wall_option(self):
+    def test_journal_goes_only_to_the_buyers_own_conta_and_has_no_prayer_wall_option(self):
         page = self.named_page("Maria", now="2026-11-29 08:00")
         page.goto("/app/journal/")
         expect(page.get_by_text("Only you can read what you write here.")).to_be_visible()
         sent = []
-        page.on("request", lambda request: sent.append(request.url))
+        page.on("request", lambda request: sent.append(urlsplit(request.url).path))
 
         page.get_by_label(THANKFUL).fill("my daughter's call")
         page.get_by_label(SENTENCE).fill("I open my hands to receive")
@@ -174,7 +175,11 @@ class Journal(BrowserCase):
         self.save(page)
         expect(page.get_by_text("Your three lines are written. Step 2 is done.")).to_be_visible()
 
-        self.assertEqual(sent, [])
+        conta = self.supabase.accounts
+        self.until(page, lambda: "2026-11-29" in conta.get("maria@example.com", {}).get("journal", {}), "o Journal subiu")
+        self.assertEqual(conta["maria@example.com"]["journal"]["2026-11-29"]["thankful"], "my daughter's call")
+        # só para a Conta, que o Supabase abre só para a própria Maria (segurança de linha)
+        self.assertEqual(set(sent), {"/rest/v1/library_accounts"})
         expect(page.get_by_role("checkbox")).to_have_count(0)
         for gone in ("Prayer Wall", "Pray for someone", "Step 3"):
             expect(page.get_by_text(gone)).to_have_count(0)
