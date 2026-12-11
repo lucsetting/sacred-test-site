@@ -223,27 +223,36 @@ class FakeSupabase:
                 return 201, None
         return 404, {"message": f"Supabase de mentira não conhece {method} {path}"}
 
-    def _handle(self, route):
-        request = route.request
+    def respond(self, method, url, headers, post_data):
+        """Responde um pedido ao Supabase: devolve (status, cabeçalhos, corpo).
+
+        url: o endereço inteiro ou só o caminho com a query (ex.: "/auth/v1/token?grant_type=password");
+        headers: os cabeçalhos do pedido, com os nomes em minúsculas. Usado pelo navegador da bateria
+        (install) e pelo tests/library/preview.py.
+        """
         cors = {
             "access-control-allow-origin": "*",
             "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
             "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
         }
-        if request.method == "OPTIONS":
-            return route.fulfill(status=204, headers=cors)
-        if self.offline:
-            return route.abort("internetdisconnected")
-        url = urlsplit(request.url)
+        if method == "OPTIONS":
+            return 204, cors, ""
+        url = urlsplit(url)
         try:
-            body = json.loads(request.post_data or "null")
+            body = json.loads(post_data or "null")
         except ValueError:
             body = None
-        headers = request.headers
         query = dict(parse_qsl(url.query))
-        self.requests.append({"method": request.method, "path": url.path, "query": query, "headers": headers, "body": body})
-        status, answer = self._answer(request.method, url.path, query, headers, body or {})
-        route.fulfill(status=status, headers=cors, content_type="application/json", body="" if answer is None else json.dumps(answer))
+        self.requests.append({"method": method, "path": url.path, "query": query, "headers": headers, "body": body})
+        status, answer = self._answer(method, url.path, query, headers, body or {})
+        return status, {**cors, "content-type": "application/json"}, "" if answer is None else json.dumps(answer)
+
+    def _handle(self, route):
+        request = route.request
+        if self.offline and request.method != "OPTIONS":
+            return route.abort("internetdisconnected")
+        status, headers, body = self.respond(request.method, request.url, request.headers, request.post_data)
+        route.fulfill(status=status, headers=headers, body=body)
 
 
 def configure(base_url):

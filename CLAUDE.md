@@ -13,6 +13,7 @@ A Library do comprador mora em `app/`: páginas paradas, sem etapa de build e se
   - `python3 tests/library/run.py --only journal` roda só `tests/library/test_journal.py`.
   - `python3 tests/library/run.py --base-url https://thesacredtest.com` roda a mesma bateria contra o site no ar.
   - Nenhum teste fala com o Supabase de verdade: `tests/library/support.py` tem um Supabase de mentira no navegador (`self.supabase`), e `named_page` entra por ele.
+- **Prévia à mão:** `python3 tests/library/preview.py` serve o site numa porta local com o mesmo Supabase de mentira e compradores de demonstração @example.com (mostra os endereços, o Link de senha e a senha; para com Ctrl-C).
 - **Produtos.** Todos abertos para todos (ADR 0002): cada um em `app/p/<produto>/`, cada item numa página que se imprime. O que o comprador escreve e marca neles vai para a Conta, por `app/assets/practice.js`. Os roteiros dos áudios guiados ficam em `tools/audio/`, e os MP3 em `app/assets/audio/`.
 - **Cópia bruta.** A captura da Library antiga traz dados da conta usada e textos de compradores: fica fora do Git, numa pasta ao lado do repositório. As ferramentas de `tools/library-import/` leem dela.
 - **Mudança na Library** entra por um ramo e só vai ao `main` com a bateria inteira passando.
